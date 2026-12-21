@@ -1,0 +1,29 @@
+{
+  "name": "快收伞 · Open彩云",
+  "short_name": "快收伞",
+  "description": "快收伞（Open彩云）：多源共识天气预报、分钟级降水节奏，一键定位追雨，追踪离你最近的雨带与未来 60 分钟轨迹。",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#061219",
+  "theme_color": "#061219",
+  "lang": "zh-CN",
+  "categories": ["weather", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

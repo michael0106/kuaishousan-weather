@@ -1,0 +1,441 @@
+@import url('https://miaoda.feishu.cn/fonts/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./typography.css";
+
+html {
+  color-scheme: dark;
+  background-color: var(--background);
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-canvas {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--foreground) 2.6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 2.6%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse 58% 34% at 12% -8%, color-mix(in oklab, var(--primary) 10%, transparent), transparent 72%);
+  background-size: 72px 72px, 72px 72px, 100% 100%;
+}
+
+/* Weather-driven, deliberately restrained skies for the observation hero */
+.sky-panel {
+  background-color: var(--card);
+  transition: background 500ms ease;
+}
+
+.sky-clear-day {
+  background-image:
+    linear-gradient(128deg, color-mix(in oklab, var(--chart-3) 30%, var(--background)) 0%, color-mix(in oklab, var(--primary) 17%, var(--background)) 48%, color-mix(in oklab, var(--chart-2) 20%, var(--background)) 116%);
+}
+
+.sky-clear-night {
+  background-image:
+    radial-gradient(ellipse 60% 90% at 88% -12%, color-mix(in oklab, var(--chart-3) 22%, transparent), transparent 64%),
+    linear-gradient(140deg, color-mix(in oklab, var(--chart-3) 13%, var(--background)) 0%, var(--background) 54%, color-mix(in oklab, var(--primary) 13%, var(--background)) 100%);
+}
+
+.sky-cloudy {
+  background-image:
+    linear-gradient(136deg, color-mix(in oklab, var(--chart-3) 17%, var(--background)) 0%, color-mix(in oklab, var(--muted-foreground) 12%, var(--background)) 48%, color-mix(in oklab, var(--primary) 12%, var(--background)) 112%);
+}
+
+.sky-rain {
+  background-image:
+    linear-gradient(136deg, color-mix(in oklab, var(--chart-3) 26%, var(--background)) 0%, color-mix(in oklab, var(--chart-3) 10%, var(--background)) 48%, color-mix(in oklab, var(--primary) 16%, var(--background)) 118%);
+}
+
+.sky-snow {
+  background-image:
+    linear-gradient(136deg, color-mix(in oklab, var(--chart-3) 18%, var(--background)) 0%, color-mix(in oklab, var(--foreground) 11%, var(--background)) 58%, color-mix(in oklab, var(--primary) 13%, var(--background)) 118%);
+}
+
+.sky-fog {
+  background-image:
+    linear-gradient(136deg, color-mix(in oklab, var(--muted-foreground) 18%, var(--background)) 0%, var(--card) 56%, color-mix(in oklab, var(--primary) 10%, var(--background)) 118%);
+}
+
+.sky-storm {
+  background-image:
+    linear-gradient(136deg, color-mix(in oklab, var(--chart-4) 18%, var(--background)) 0%, color-mix(in oklab, var(--chart-3) 13%, var(--background)) 48%, var(--background) 112%);
+}
+
+.sky-stars::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(circle at 14% 24%, color-mix(in oklab, var(--foreground) 70%, transparent) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 34% 64%, color-mix(in oklab, var(--foreground) 50%, transparent) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 56% 18%, color-mix(in oklab, var(--foreground) 65%, transparent) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 72% 52%, color-mix(in oklab, var(--foreground) 50%, transparent) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 88% 28%, color-mix(in oklab, var(--foreground) 72%, transparent) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 46% 82%, color-mix(in oklab, var(--foreground) 40%, transparent) 0 1px, transparent 1.6px);
+}
+
+.instrument-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.hero-glass {
+  background: color-mix(in oklab, var(--background) 34%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.hero-text-shadow {
+  text-shadow: 0 2px 28px color-mix(in oklab, var(--background) 60%, transparent);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal rails: bounded to the viewport, carry horizontal overscroll only inside the rail */
+.scroll-rail {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+}
+
+.scroll-rail > * {
+  scroll-snap-align: start;
+}
+
+.scroll-rail::-webkit-scrollbar {
+  height: 6px;
+}
+
+.scroll-rail::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  border-radius: 999px;
+}
+
+.rail-fade-left,
+.rail-fade-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rail-fade-left {
+  left: 0;
+  background: linear-gradient(to right, var(--card), transparent);
+}
+
+.rail-fade-right {
+  right: 0;
+  background: linear-gradient(to left, var(--card), transparent);
+}
+
+.rain-rule {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--foreground) 9%, transparent) 0 1px,
+    transparent 1px 100%
+  );
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Stylized range slider */
+.sky-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) 0%,
+    var(--primary) var(--slider-progress, 50%),
+    color-mix(in oklab, var(--foreground) 16%, transparent) var(--slider-progress, 50%),
+    color-mix(in oklab, var(--foreground) 16%, transparent) 100%
+  );
+  cursor: pointer;
+  outline: none;
+}
+
+.sky-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 3px solid var(--primary);
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 18%, transparent);
+  cursor: grab;
+}
+
+.sky-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+}
+
+.sky-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 3px solid var(--primary);
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 18%, transparent);
+  cursor: grab;
+}
+
+.sky-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--ring) 45%, transparent);
+}
+
+/* Rain timeline rail */
+.rain-timeline-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rain-timeline-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    color-mix(in oklab, var(--foreground) 16%, transparent) 0%,
+    color-mix(in oklab, var(--foreground) 16%, transparent) calc(var(--now-stop, 69%) - 1px),
+    var(--primary) var(--now-stop, 69%),
+    var(--primary) var(--now-stop, 69%),
+    color-mix(in oklab, var(--chart-2) 55%, transparent) 100%
+  );
+}
+
+.rain-timeline-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 999px;
+  border: 4px solid var(--primary);
+  background: var(--background);
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+
+.rain-timeline-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+.rain-timeline-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+
+.rain-timeline-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 4px solid var(--primary);
+  background: var(--background);
+}
+
+/* Leaflet reskin: Amap raster tiles + RainViewer radar overlay + rain-cell footprints */
+.leaflet-container {
+  background: var(--background);
+  font-family: var(--font-sans);
+  outline: none;
+}
+
+.leaflet-container a {
+  color: var(--primary);
+}
+
+.leaflet-control-attribution,
+.leaflet-control-zoom {
+  display: none;
+}
+
+.leaflet-interactive {
+  outline: none;
+}
+
+.amap-tiles-dark {
+  filter: invert(1) hue-rotate(185deg) brightness(0.78) contrast(1.08) saturate(0.7);
+}
+
+.radar-tile-overlay {
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.rain-cell-tooltip {
+  background: color-mix(in oklab, var(--card) 92%, transparent) !important;
+  color: var(--foreground) !important;
+  border: 1px solid color-mix(in oklab, var(--primary) 32%, var(--border)) !important;
+  border-radius: 10px !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35) !important;
+  opacity: 1 !important;
+  white-space: nowrap;
+}
+
+.rain-cell-tooltip::before {
+  display: none !important;
+}
+
+.rain-cell-tooltip--muted {
+  color: var(--muted-foreground) !important;
+  border-style: dashed !important;
+}
+
+.city-tooltip {
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: var(--shadow-md) !important;
+  opacity: 1 !important;
+}
+
+.city-tooltip::before {
+  display: none !important;
+}
+
+.city-pulse {
+  animation: city-pulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+@keyframes city-pulse {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+/* v1.2 一键追雨图层：定位呼吸圈、最近雨带脉冲与轨迹标记 */
+.leaflet-crosshair,
+.leaflet-crosshair .leaflet-interactive {
+  cursor: crosshair !important;
+}
+
+.my-location-pulse {
+  animation: my-location-pulse 2.2s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+@keyframes my-location-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.nearest-band-pulse {
+  animation: nearest-band-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes nearest-band-pulse {
+  0%,
+  100% {
+    stroke-opacity: 1;
+  }
+  50% {
+    stroke-opacity: 0.55;
+  }
+}
+
+.rain-cell-tooltip--nearest {
+  border-color: color-mix(in oklab, #f2b45e 55%, var(--border)) !important;
+  color: #ffe0b0 !important;
+}
+
+.trajectory-marker {
+  filter: drop-shadow(0 0 6px rgba(242, 180, 94, 0.8));
+}
+
+:where(button, a, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

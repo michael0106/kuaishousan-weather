@@ -1,0 +1,74 @@
+name: Deploy static PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build self-hosted PWA
+        run: SELF_HOSTED_BUILD=1 npm run build:selfhosted
+
+      - name: Prepare SPA 404 fallback with project base path
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp dist/selfhosted/index.html dist/selfhosted/404.html
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          repo = os.environ['GITHUB_REPOSITORY'].split('/', 1)[1]
+          target = Path('dist/selfhosted/404.html')
+          html = target.read_text(encoding='utf-8')
+          base = f'    <base href="/{repo}/">\n'
+          if '<base ' not in html:
+              if '<head>' not in html:
+                  raise SystemExit('index.html is missing <head>')
+              html = html.replace('<head>', '<head>\n' + base, 1)
+              target.write_text(html, encoding='utf-8')
+          print(f'Injected base /{repo}/ into 404.html')
+          PY
+          ls -la dist/selfhosted | head -20
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/selfhosted
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
