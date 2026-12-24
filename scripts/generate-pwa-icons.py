@@ -106,6 +106,39 @@ def render_png(size: int, scale: float, rounded: bool, supersample: int = 4) -> 
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+
+def render_splash(canvas: int = 2732) -> Image.Image:
+    """Launch screen: #14182E full-bleed bg + centered version① glyph sized for scaleAspectFill."""
+    ss = 2
+    big = canvas * ss
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, big - 1, big - 1), fill=BG)
+    # Canopy spans 810 grid units; target canopy width = 560px on 2732 canvas (~20.5%, safe under crop)
+    k = (560.0 / 810.0) * (big / canvas)
+    cx, cy = big / 2.0, big / 2.0
+    ref_x, ref_y = 512.0, 522.5
+
+    def pt(x: float, y: float) -> tuple[float, float]:
+        return (cx + (x - ref_x) * k, cy + (y - ref_y) * k)
+
+    canopy = [pt(x, y) for x, y in CANOPY_POLY]
+    cyan = [pt(x, y) for x, y in CYAN_POLY]
+    d.polygon(canopy, fill=WHITE)
+    d.line(canopy + [canopy[0]], fill=WHITE, width=max(1, round(4 * k)), joint="curve")
+    d.polygon(cyan, fill=CYAN)
+    sw = max(1, round(RAIN_WIDTH * k))
+    r = sw / 2.0
+    for x1, y1, x2, y2, ckey in RAIN_BARS:
+        col = WHITE if ckey == "white" else CYAN
+        px1, py1 = pt(x1, y1)
+        px2, py2 = pt(x2, y2)
+        d.line([(px1, py1), (px2, py2)], fill=col, width=sw)
+        d.ellipse((px1 - r, py1 - r, px1 + r, py1 + r), fill=col)
+        d.ellipse((px2 - r, py2 - r, px2 + r, py2 + r), fill=col)
+    return im.resize((canvas, canvas), Image.Resampling.LANCZOS)
+
+
 def main() -> None:
     # Vector SVG sources bundled by Vite (header logo + browser SVG favicon)
     (ROOT / "src" / "assets" / "brand-icon.svg").write_text(build_svg(rx=0, scale=1.0), encoding="utf-8")
@@ -132,6 +165,13 @@ def main() -> None:
     if ios_web_icons.is_dir():
         for name, im in icons.items():
             im.save(ios_web_icons / name, optimize=True)
+
+    # iOS LaunchScreen splash images (full-bleed #14182E with centered motif)
+    splash_dir = ROOT / "ios" / "App" / "App" / "Assets.xcassets" / "Splash.imageset"
+    if splash_dir.is_dir():
+        splash = render_splash(2732)
+        for name in ("splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"):
+            splash.save(splash_dir / name, optimize=True)
 
     print("generated brand + PWA + iOS icons from 版本① geometry")
 

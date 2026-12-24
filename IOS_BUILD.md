@@ -1,6 +1,8 @@
 # 快收伞（Open彩云）— iOS Xcode 工程构建说明
 
-版本：2026-12-21 构建（Capacitor 8.7.1 / Swift Package Manager / iOS 15.0+）
+版本：2026-12-25 构建（Capacitor 8.7.1 / Swift Package Manager / iOS 15.0+；CURRENT_PROJECT_VERSION = 2）
+
+> 本次构建已包含最新 Apple HIG 界面、版本①「棱镜折面伞」新 Logo（桌面图标、应用内页头、favicon）以及新品牌启动图与最新前端功能。
 
 本包是 **快收伞（Open彩云）v1.2 的 Capacitor iOS 封装工程**：Web 前端已构建为静态资源并复制进 `App/App/public/`，Xcode 打开工程、签名后即可真机运行。当前交付为**未签名 Xcode 工程**（Linux 环境无法运行 `xcodebuild` / 生成已签名 IPA），需要在 macOS + Xcode 中完成签名与安装。
 
@@ -43,7 +45,7 @@ kuaishousan-ios/
 | 依赖管理 | Swift Package Manager（**无 Podfile / 不需要 CocoaPods**） |
 | Capacitor 版本 | 8.7.1 |
 | Web 资源目录 | `App/App/public`（来自 `dist/ios`） |
-| 图标 / 启动图 | `App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`（1024×1024 快收伞图标）、`Splash.imageset` 三张 2732×2732 深空渐变启动图 |
+| 图标 / 启动图 | `App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`（1024×1024 版本①折面伞图标）、`Splash.imageset` 三张 2732×2732 深墨蓝黑底折面伞启动图 |
 
 > Capacitor 8 默认使用 SPM，所以工程内没有传统的 `App.xcworkspace` 与 `Podfile`；直接打开 `App/App.xcodeproj` 即可。
 
@@ -80,7 +82,7 @@ kuaishousan-ios/
 
 ### 首次启动自检
 
-- 启动图是深空青底 + 快收伞雷达云朵图标，应用图标为同一套品牌图，名称「快收伞」。
+- 启动图是深墨蓝黑（`#14182E`）底 + 居中版本①白青折面伞徽记，桌面应用图标与 App 内顶栏徽记为同一套版本①品牌标识，名称「快收伞」。
 - 首页加载真实天气（北京默认），可在右上角切换城市、切换「气温 / 体感」、进入「降水云图」与「分时预报」。
 - App 通过 WKWebView 加载本地 `public/` 资源；原生构建不会注册 Service Worker。
 - 首次需要联网获取天气数据；离线启动只显示本地可用缓存或加载失败提示。
