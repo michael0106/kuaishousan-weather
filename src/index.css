@@ -4,6 +4,19 @@
 @import "./tailwind-theme.css";
 @import "./typography.css";
 
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+
 html {
   color-scheme: dark;
   background-color: var(--background);
@@ -416,12 +429,12 @@ button {
 }
 
 .rain-cell-tooltip--nearest {
-  border-color: color-mix(in oklab, #f2b45e 55%, var(--border)) !important;
-  color: #ffe0b0 !important;
+  border-color: color-mix(in oklab, var(--chart-2) 55%, var(--border)) !important;
+  color: var(--foreground) !important;
 }
 
 .trajectory-marker {
-  filter: drop-shadow(0 0 6px rgba(242, 180, 94, 0.8));
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--chart-2) 80%, transparent));
 }
 
 :where(button, a, input, [tabindex]):focus-visible {
@@ -429,13 +442,75 @@ button {
   outline-offset: 3px;
 }
 
+/* Horizontal scroll strips: thin scrollbar fallback + edge fade affordance when scroll-driven animations exist */
+.rail-scroller {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  scroll-padding-inline: 2rem;
+}
+
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+
+@keyframes hide-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  .rail-scroller {
+    --fade-size: 2rem;
+    --fade-dir: right;
+    --fade-start-pos: 0;
+    --fade-end-pos: 100%;
+    scrollbar-width: none;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation: reveal-fade-start linear both, hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+}
+
+/* Modal scroll containment (progressive enhancement alongside Radix body scroll lock) */
+[data-slot='dialog-overlay'] {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+[data-slot='dialog-content'] {
+  overscroll-behavior: contain;
+}
+
+/* Progressive layout/paint containment for below-the-fold sections on Baseline browsers */
+@supports (content-visibility: auto) {
+  .contain-offscreen {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+  }
+}
+
+/* Reduced motion: disable spatial movement/scaling/persistent pulses case-by-case, keep color feedback */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
+  }
+
+  .city-pulse,
+  .my-location-pulse,
+  .nearest-band-pulse {
+    animation: none;
+  }
+
+  [data-slot='dialog-content'],
+  [data-slot='dialog-overlay'] {
+    animation: none;
   }
 }

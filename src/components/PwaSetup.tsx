@@ -60,16 +60,35 @@ export default function PwaSetup() {
 
     const isNativeBuild = import.meta.env.CAPACITOR_BUILD === 'true';
     if (import.meta.env.PROD && !isNativeBuild && 'serviceWorker' in navigator) {
-      const register = () => {
-        navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {
-          // PWA shell registration is progressive enhancement; the app still runs online without it.
-        });
+      let registration: ServiceWorkerRegistration | null = null;
+      let lastCheckedAt = 0;
+      const UPDATE_INTERVAL_MS = 30 * 60 * 1000;
+      const maybeUpdate = () => {
+        if (document.hidden || !registration) return;
+        const now = Date.now();
+        if (now - lastCheckedAt < UPDATE_INTERVAL_MS) return;
+        lastCheckedAt = now;
+        // Silent background update check: never force reload an open page or pop update prompts.
+        registration.update().catch(() => undefined);
       };
+      const register = () => {
+        navigator.serviceWorker
+          .register(`${base}sw.js`, { scope: base })
+          .then((reg) => {
+            registration = reg;
+            lastCheckedAt = Date.now();
+          })
+          .catch(() => {
+            // PWA shell registration is progressive enhancement; the app still runs online without it.
+          });
+      };
+      document.addEventListener('visibilitychange', maybeUpdate);
       if (document.readyState === 'complete') register();
-      else {
-        window.addEventListener('load', register, { once: true });
-        return () => window.removeEventListener('load', register);
-      }
+      else window.addEventListener('load', register, { once: true });
+      return () => {
+        document.removeEventListener('visibilitychange', maybeUpdate);
+        window.removeEventListener('load', register);
+      };
     }
   }, []);
 

@@ -1,5 +1,5 @@
 /* 快收伞（Open彩云） PWA service worker: app-shell + static-asset cache, API requests always go to the network. */
-const CACHE_VERSION = 'kuaishousan-weather-shell-v3';
+const CACHE_VERSION = 'kuaishousan-weather-shell-v4';
 const SHELL_FILES = ['manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png'];
 const STATIC_FILE_RE = /\.(?:js|css|woff2?|ttf|png|jpe?g|svg|webp|ico)$/i;
 

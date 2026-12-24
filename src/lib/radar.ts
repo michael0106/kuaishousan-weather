@@ -8,6 +8,7 @@ import {
   interpolatePolygon,
   polygonsOverlap,
 } from '@/lib/geo';
+import { fetchJsonWithDeadline, isAbortError } from '@/lib/http';
 import type {
   ArrivalLevel,
   IArrivalForecast,
@@ -62,39 +63,43 @@ interface IRainViewerResponse {
 }
 
 async function fetchRainViewerMetaOnce(signal?: AbortSignal): Promise<IRainViewerResponse> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
-  const forwardAbort = () => controller.abort();
-  if (signal) {
-    if (signal.aborted) controller.abort();
-    else signal.addEventListener('abort', forwardAbort, { once: true });
-  }
-  try {
-    const response = await fetch('https://api.rainviewer.com/public/weather-maps.json', {
-      signal: controller.signal,
-      cache: 'no-store',
-    });
-    if (!response.ok) throw new Error(`RainViewer 元数据请求失败（${response.status}）`);
-    return (await response.json()) as IRainViewerResponse;
-  } finally {
-    window.clearTimeout(timer);
-    signal?.removeEventListener('abort', forwardAbort);
-  }
+  return fetchJsonWithDeadline<IRainViewerResponse>(
+    'https://api.rainviewer.com/public/weather-maps.json',
+    { signal, timeoutMs: 12000, cache: 'no-store', priority: 'low' },
+  );
+}
+
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export async function fetchRainViewerMeta(signal?: AbortSignal): Promise<IRainRadarMeta> {
-  // RainViewer 的元数据入口偶发握手超时；最多重试 3 次（短退避），外部取消时立即停止。
+  // RainViewer 的元数据入口偶发握手超时；最多重试 3 次（可取消的短退避），外部取消时立即停止。
   let data: IRainViewerResponse | null = null;
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
     try {
       data = await fetchRainViewerMetaOnce(signal);
       break;
     } catch (error) {
       lastError = error;
-      if (signal?.aborted) throw error;
-      if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+      if (signal?.aborted || isAbortError(error)) throw error;
+      if (attempt < 2) await abortableSleep(700 * (attempt + 1), signal);
     }
   }
   if (!data) throw lastError instanceof Error ? lastError : new Error('RainViewer 元数据请求失败');
@@ -172,7 +177,7 @@ function loadTileImageOnce(url: string, signal?: AbortSignal): Promise<HTMLImage
       reject(new DOMException('Aborted', 'AbortError'));
     };
     // 单个瓦片 18 秒未返回即视为本次失败，由外层重试；避免一张挂起瓦片拖垮整帧。
-    const timer = window.setTimeout(() => {
+    const timer = setTimeout(() => {
       cleanup();
       image.src = '';
       reject(new Error('雷达瓦片加载超时'));
@@ -198,8 +203,8 @@ async function loadTileImage(url: string, signal?: AbortSignal): Promise<HTMLIma
       return await loadTileImageOnce(url, signal);
     } catch (error) {
       lastError = error;
-      if (signal?.aborted) throw error;
-      if (attempt < 2) await new Promise((resolve) => window.setTimeout(resolve, 500 * (attempt + 1)));
+      if (signal?.aborted || isAbortError(error)) throw error;
+      if (attempt < 2) await abortableSleep(500 * (attempt + 1), signal);
     }
   }
   throw lastError instanceof Error ? lastError : new Error('雷达瓦片加载失败');

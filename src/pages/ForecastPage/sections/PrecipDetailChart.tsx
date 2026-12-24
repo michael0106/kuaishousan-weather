@@ -3,16 +3,19 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { CHART_COLORS } from '@/lib/chart-colors';
 import type { IMinutePoint } from '@/types/weather';
 
 interface PrecipDetailChartProps {
   points: IMinutePoint[];
+  activeMinutesFromNow?: number | null;
 }
 
 interface NowcastTooltipProps {
@@ -60,7 +63,8 @@ function NowcastTooltip({ active, payload }: NowcastTooltipProps) {
   );
 }
 
-export default function PrecipDetailChart({ points }: PrecipDetailChartProps) {
+export default function PrecipDetailChart({ points, activeMinutesFromNow = null }: PrecipDetailChartProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const maxValue = Math.max(...points.map((point) => point.precipitation));
   const yMax = Math.max(0.6, Math.ceil(maxValue * 1.25 * 10) / 10);
 
@@ -107,11 +111,21 @@ export default function PrecipDetailChart({ points }: PrecipDetailChartProps) {
             tickFormatter={(value: number) => `${value}%`}
           />
           <Tooltip content={<NowcastTooltip />} cursor={{ stroke: CHART_COLORS.chart1, strokeWidth: 1, strokeDasharray: '4 4' }} />
+          {activeMinutesFromNow !== null ? (
+            <ReferenceLine
+              x={activeMinutesFromNow}
+              yAxisId="precip"
+              stroke={CHART_COLORS.foreground}
+              strokeOpacity={0.6}
+              strokeDasharray="3 3"
+            />
+          ) : null}
           <Area
             yAxisId="precip"
             type="monotone"
             dataKey="precipitation"
             name="降水强度"
+            isAnimationActive={!reducedMotion}
             stroke={CHART_COLORS.chart1}
             strokeWidth={2.4}
             fill="url(#nowcastPrecipFill)"
@@ -123,6 +137,7 @@ export default function PrecipDetailChart({ points }: PrecipDetailChartProps) {
             type="monotone"
             dataKey="probability"
             name="降水概率"
+            isAnimationActive={!reducedMotion}
             stroke={CHART_COLORS.chart2}
             strokeWidth={1.8}
             strokeDasharray="5 5"

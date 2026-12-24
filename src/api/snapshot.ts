@@ -20,16 +20,24 @@ function modelStatus(id: IModelSeries['id'], name: string, models: IModelSeries[
   };
 }
 
-export async function buildWeatherSnapshot(location: ILocation, signal?: AbortSignal): Promise<IWeatherSnapshot> {
-  const cycle = getCycleInfo();
-  const modelsPromise = fetchModelSeries(location, signal)
+export interface IBuildSnapshotOptions {
+  priority?: RequestPriority;
+}
+
+export async function buildWeatherSnapshot(
+  location: ILocation,
+  signal?: AbortSignal,
+  options: IBuildSnapshotOptions = {},
+): Promise<IWeatherSnapshot> {
+  const priority = options.priority ?? 'auto';
+  const modelsPromise = fetchModelSeries(location, signal, priority)
     .then((models) => ({ models, error: null as string | null }))
     .catch((error: unknown) => {
       if (signal?.aborted) throw error;
       return { models: [] as IModelSeries[], error: error instanceof Error ? error.message : '独立模式请求失败' };
     });
 
-  const bundle = await fetchWeatherBundle(location, signal);
+  const bundle = await fetchWeatherBundle(location, signal, priority);
   let forecast: IForecastResponse = bundle.forecast;
   let air: IAirQuality | null = bundle.air;
   let alerts: IAlertItem[] = [];
@@ -39,7 +47,7 @@ export async function buildWeatherSnapshot(location: ILocation, signal?: AbortSi
 
   if (isQWeatherConfigured()) {
     try {
-      const overlay = await fetchQWeatherOverlay(location, forecast, signal);
+      const overlay = await fetchQWeatherOverlay(location, forecast, signal, priority);
       forecast = overlay.forecast;
       alerts = overlay.alerts;
       if (overlay.air) air = overlay.air;
@@ -47,6 +55,7 @@ export async function buildWeatherSnapshot(location: ILocation, signal?: AbortSi
       primaryLabel = '和风天气实况 / 预警 + Open-Meteo 时序基线';
       qweatherStatus = overlay.status;
     } catch (error) {
+      if (signal?.aborted) throw error;
       qweatherStatus = {
         id: 'qweather',
         name: '和风天气',
@@ -95,6 +104,9 @@ export async function buildWeatherSnapshot(location: ILocation, signal?: AbortSi
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
+  // Resolve the cycle after network responses arrive so a fetch straddling a 15-minute
+  // boundary lands in the current cycle instead of triggering an immediate refetch.
+  const cycle = getCycleInfo();
 
   return {
     version: 1,

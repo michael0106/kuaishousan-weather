@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crosshair, LoaderCircle, MapPin, Search, SearchX } from 'lucide-react';
-import { toast } from 'sonner';
 import { searchLocations } from '@/api/weather';
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useWeather } from '@/context/weather-context';
 import { PRESET_LOCATIONS } from '@/data/presets';
+import { formatErrorMessage, isAbortError } from '@/lib/http';
 import { cn } from '@/lib/utils';
 import type { ILocation } from '@/types/weather';
 
@@ -22,36 +22,45 @@ interface LocationSearchDialogProps {
 
 const EMPTY_RESULTS: ILocation[] = [];
 
+interface ISearchState {
+  query: string;
+  results: ILocation[];
+  error: string | null;
+}
+
+const INITIAL_SEARCH: ISearchState = { query: '', results: EMPTY_RESULTS, error: null };
+
 export default function LocationSearchDialog({ open, onOpenChange }: LocationSearchDialogProps) {
   const { location, selectLocation } = useWeather();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<ILocation[]>(EMPTY_RESULTS);
-  const [resultQuery, setResultQuery] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchState, setSearchState] = useState<ISearchState>(INITIAL_SEARCH);
+  const [geoError, setGeoError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const openRef = useRef(open);
 
   const keyword = query.trim();
+  const showSpinner = Boolean(keyword) && searchState.query !== keyword;
+
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
 
   useEffect(() => {
     if (!keyword) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      setSearching(true);
-      setSearchError(null);
       searchLocations(keyword, controller.signal)
         .then((next) => {
-          setResults(next);
-          setResultQuery(keyword);
+          if (controller.signal.aborted) return;
+          setSearchState({ query: keyword, results: next, error: null });
         })
         .catch((caught: unknown) => {
-          if (controller.signal.aborted) return;
-          setResults(EMPTY_RESULTS);
-          setResultQuery(keyword);
-          setSearchError(caught instanceof Error ? caught.message : '城市搜索失败，请稍后重试');
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setSearching(false);
+          if (controller.signal.aborted || isAbortError(caught)) return;
+          setSearchState({
+            query: keyword,
+            results: EMPTY_RESULTS,
+            error: formatErrorMessage(caught, '城市搜索失败，请稍后重试'),
+          });
         });
     }, 320);
 
@@ -64,25 +73,35 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
   const filteredPresets = PRESET_LOCATIONS.filter(
     (place) => place.name.includes(keyword) || (place.admin1 ?? '').includes(keyword),
   );
-  const displayResults = keyword ? results : filteredPresets;
-  const awaitingQuery = Boolean(keyword) && resultQuery !== keyword;
-  const showSpinner = searching || awaitingQuery;
+  const displayResults = keyword ? searchState.results : filteredPresets;
+  const searchError = keyword && searchState.query === keyword ? searchState.error : null;
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      openRef.current = false;
+      setQuery('');
+      setSearchState(INITIAL_SEARCH);
+      setGeoError(null);
+      setLocating(false);
+    }
+    onOpenChange(nextOpen);
+  }
 
   function handleSelect(next: ILocation) {
     selectLocation(next);
-    toast.success(`已切换至 ${next.name}`);
-    onOpenChange(false);
-    setQuery('');
+    handleOpenChange(false);
   }
 
   function handleLocate() {
     if (!('geolocation' in navigator)) {
-      toast.error('当前浏览器不支持定位');
+      setGeoError('当前浏览器不支持定位，请直接搜索城市');
       return;
     }
+    setGeoError(null);
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (!openRef.current) return;
         const latitude = Number(position.coords.latitude.toFixed(5));
         const longitude = Number(position.coords.longitude.toFixed(5));
         const next: ILocation = {
@@ -96,14 +115,15 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
         setLocating(false);
         handleSelect(next);
       },
-      (geoError) => {
+      (geoErrorInfo) => {
+        if (!openRef.current) return;
         setLocating(false);
-        if (geoError.code === geoError.PERMISSION_DENIED) {
-          toast.error('未获得定位权限，请在浏览器设置中允许后重试');
-        } else if (geoError.code === geoError.TIMEOUT) {
-          toast.error('定位超时，请重试或直接搜索城市');
+        if (geoErrorInfo.code === geoErrorInfo.PERMISSION_DENIED) {
+          setGeoError('未获得定位权限，可在浏览器设置中允许定位，或直接搜索城市');
+        } else if (geoErrorInfo.code === geoErrorInfo.TIMEOUT) {
+          setGeoError('定位超时，请重试或直接搜索城市');
         } else {
-          toast.error('当前位置暂时不可用，请直接搜索城市');
+          setGeoError('当前位置暂时不可用，请直接搜索城市');
         }
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
@@ -111,16 +131,16 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden rounded-[24px] border-border bg-popover p-0 sm:max-w-[520px]">
-        <DialogHeader className="border-b border-border px-5 pb-4 pt-5 text-left">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="flex max-h-[min(660px,92dvh)] flex-col gap-0 overflow-hidden rounded-[24px] border-border bg-popover p-0 sm:max-w-[520px]">
+        <DialogHeader className="shrink-0 border-b border-border px-5 pb-4 pt-5 text-left">
           <DialogTitle className="text-lg font-semibold">选择城市</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             搜索全球城市，查看当地的卫星云图与分时降水
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 px-5 pt-4">
+        <div className="shrink-0 space-y-3 px-5 pt-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -130,6 +150,7 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
               placeholder="输入城市名，如 北京、上海、东京"
               className="h-11 rounded-2xl border-input bg-secondary pl-10 pr-10 text-sm placeholder:text-muted-foreground"
               aria-label="搜索城市"
+              aria-busy={showSpinner}
             />
             {showSpinner ? (
               <LoaderCircle className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
@@ -140,7 +161,7 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
             type="button"
             onClick={handleLocate}
             disabled={locating}
-            className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-3.5 py-3 text-left transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-70"
+            className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-border bg-card px-3.5 py-3 text-left transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-70"
           >
             <span className="flex items-center gap-3">
               <span className="flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
@@ -157,19 +178,31 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
             </span>
             <span className="text-xs font-medium text-primary">定位</span>
           </button>
+
+          {geoError ? (
+            <p
+              role="alert"
+              className="rounded-2xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-xs leading-relaxed text-warning"
+            >
+              {geoError}
+            </p>
+          ) : null}
         </div>
 
-        <div className="mt-3 px-5 pb-5">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col px-5 pb-5">
+          <div className="mb-2 flex shrink-0 items-center justify-between">
             <span className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">
               {keyword ? '搜索结果' : '常用城市'}
             </span>
             <span className="text-[11px] text-muted-foreground">Open-Meteo 地理编码</span>
           </div>
 
-          <div className="max-h-[300px] space-y-1 overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 sm:max-h-[300px]">
             {searchError ? (
-              <p className="rounded-2xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive">
+              <p
+                role="alert"
+                className="rounded-2xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+              >
                 {searchError}
               </p>
             ) : null}
@@ -191,7 +224,7 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
                     key={place.id}
                     type="button"
                     onClick={() => handleSelect(place)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
                   >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
                       <MapPin className="size-4" />

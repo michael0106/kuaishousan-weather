@@ -18,6 +18,8 @@ export const Layout = () => {
         <Toaster
           theme="dark"
           position="top-center"
+          visibleToasts={1}
+          duration={2500}
           toastOptions={{
             style: {
               background: 'var(--card)',

@@ -1,3 +1,4 @@
+import { fetchJsonWithDeadline } from '@/lib/http';
 import type { IAlertItem, ISourceStatus } from '@/types/snapshot';
 import type { IAirQuality, IForecastResponse, ILocation } from '@/types/weather';
 
@@ -96,14 +97,22 @@ interface IQWeatherAirResponse {
   };
 }
 
-async function qweatherGet<T>(path: string, lat: number, lon: number, signal?: AbortSignal): Promise<T> {
+async function qweatherGet<T>(
+  path: string,
+  lat: number,
+  lon: number,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<T> {
   const url = new URL(`${apiHost()}${path}`);
   url.searchParams.set('location', `${lon.toFixed(2)},${lat.toFixed(2)}`);
   url.searchParams.set('key', apiKey());
   url.searchParams.set('lang', 'zh');
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`和风天气请求失败（${response.status}）`);
-  const data = (await response.json()) as T & { code?: string };
+  const data = await fetchJsonWithDeadline<T & { code?: string }>(url, {
+    signal,
+    timeoutMs: 8000,
+    priority,
+  });
   if (data.code && data.code !== '200') {
     throw new Error(`和风天气返回错误码 ${data.code}`);
   }
@@ -122,15 +131,22 @@ export async function fetchQWeatherOverlay(
   location: ILocation,
   baseForecast: IForecastResponse,
   signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
 ): Promise<IQWeatherOverlayResult> {
   if (!isQWeatherConfigured()) {
     throw new Error('未配置和风天气 Key');
   }
   const offset = baseForecast.utc_offset_seconds;
   const [nowRes, warningRes, airRes] = await Promise.all([
-    qweatherGet<IQWeatherNowResponse>('/v7/weather/now', location.latitude, location.longitude, signal),
-    qweatherGet<IQWeatherWarningResponse>('/v7/warning/now', location.latitude, location.longitude, signal).catch(() => null),
-    qweatherGet<IQWeatherAirResponse>('/v7/air/now', location.latitude, location.longitude, signal).catch(() => null),
+    qweatherGet<IQWeatherNowResponse>('/v7/weather/now', location.latitude, location.longitude, signal, priority),
+    qweatherGet<IQWeatherWarningResponse>('/v7/warning/now', location.latitude, location.longitude, signal, priority).catch((error: unknown) => {
+      if (signal?.aborted) throw error;
+      return null;
+    }),
+    qweatherGet<IQWeatherAirResponse>('/v7/air/now', location.latitude, location.longitude, signal, priority).catch((error: unknown) => {
+      if (signal?.aborted) throw error;
+      return null;
+    }),
   ]);
 
   const now = nowRes.now;

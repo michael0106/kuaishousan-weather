@@ -134,7 +134,7 @@ export default function HourlyForecastPanel({ range }: HourlyForecastPanelProps)
           <span className="text-right">风速</span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="scroll-rail overscroll-x-contain">
           <div className="min-w-[520px] sm:min-w-0">
             {visibleRows.map((point, index) => {
               const meta = getWeatherMeta(point.weatherCode, point.isDay);

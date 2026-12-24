@@ -1,3 +1,5 @@
+import { fetchJsonWithDeadline } from '@/lib/http';
+
 export const NSMC_WMS_URL = 'https://data.nsmc.org.cn/NSMCAPI/v1/nsmc/image/wms/compose';
 const NSMC_TIME_URL = 'https://data.nsmc.org.cn/nsmcapi/v1/nsmc/image/animation/datatime/mongodb';
 const NSMC_DATA_CODE = 'GEO_MULT_GBAL_L2_GGM_IRX_GLL_YYYYMMDD_HHmm_4000M.PNG';
@@ -27,11 +29,11 @@ export async function fetchCloudFrames(hours = 12, signal?: AbortSignal): Promis
     dataCode: NSMC_DATA_CODE,
     hourRange: String(hours),
   });
-  const response = await fetch(`${NSMC_TIME_URL}?${params.toString()}`, { signal });
-  if (!response.ok) {
-    throw new Error(`卫星云图时间列表请求失败（${response.status}）`);
-  }
-  const data = (await response.json()) as INsmcTimeResponse;
+  const data = await fetchJsonWithDeadline<INsmcTimeResponse>(`${NSMC_TIME_URL}?${params.toString()}`, {
+    signal,
+    timeoutMs: 8000,
+    priority: 'low',
+  });
   const frames: ICloudFrame[] = [];
   const seen = new Set<string>();
 

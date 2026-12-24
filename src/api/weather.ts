@@ -1,3 +1,4 @@
+import { fetchJsonWithDeadline } from '@/lib/http';
 import { parseCityTime } from '@/lib/weather';
 import type { IAirQuality, IForecastResponse, ILocation, IWeatherBundle } from '@/types/weather';
 import type { IModelPoint, IModelSeries } from '@/types/snapshot';
@@ -88,16 +89,24 @@ interface IModelForecastResponse {
   hourly?: Record<string, Array<number | string | null> | undefined>;
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(`请求失败（${response.status}）${body ? `：${body.slice(0, 120)}` : ''}`);
-  }
-  return (await response.json()) as T;
+interface IGetJsonOptions {
+  timeoutMs?: number;
+  priority?: RequestPriority;
 }
 
-export async function fetchForecast(location: ILocation, signal?: AbortSignal): Promise<IForecastResponse> {
+async function getJson<T>(url: string, signal?: AbortSignal, options: IGetJsonOptions = {}): Promise<T> {
+  return fetchJsonWithDeadline<T>(url, {
+    signal,
+    timeoutMs: options.timeoutMs ?? 12000,
+    priority: options.priority ?? 'auto',
+  });
+}
+
+export async function fetchForecast(
+  location: ILocation,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<IForecastResponse> {
   const params = new URLSearchParams({
     latitude: String(location.latitude),
     longitude: String(location.longitude),
@@ -108,17 +117,24 @@ export async function fetchForecast(location: ILocation, signal?: AbortSignal): 
     timezone: 'auto',
     forecast_days: '7',
   });
-  return getJson<IForecastResponse>(`${FORECAST_URL}?${params.toString()}`, signal);
+  return getJson<IForecastResponse>(`${FORECAST_URL}?${params.toString()}`, signal, { priority });
 }
 
-async function fetchAirQuality(location: ILocation, signal?: AbortSignal): Promise<IAirQuality | null> {
+async function fetchAirQuality(
+  location: ILocation,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<IAirQuality | null> {
   const params = new URLSearchParams({
     latitude: String(location.latitude),
     longitude: String(location.longitude),
     current: 'pm2_5,pm10,us_aqi',
     timezone: 'auto',
   });
-  const data = await getJson<IAirQualityResponse>(`${AIR_QUALITY_URL}?${params.toString()}`, signal);
+  const data = await getJson<IAirQualityResponse>(`${AIR_QUALITY_URL}?${params.toString()}`, signal, {
+    timeoutMs: 10000,
+    priority,
+  });
   const current = data.current;
   if (
     !current ||
@@ -137,10 +153,17 @@ async function fetchAirQuality(location: ILocation, signal?: AbortSignal): Promi
   };
 }
 
-export async function fetchWeatherBundle(location: ILocation, signal?: AbortSignal): Promise<IWeatherBundle> {
+export async function fetchWeatherBundle(
+  location: ILocation,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<IWeatherBundle> {
   const [forecast, air] = await Promise.all([
-    fetchForecast(location, signal),
-    fetchAirQuality(location, signal).catch(() => null),
+    fetchForecast(location, signal, priority),
+    fetchAirQuality(location, signal, priority).catch((error: unknown) => {
+      if (signal?.aborted) throw error;
+      return null;
+    }),
   ]);
   return { forecast, air };
 }
@@ -161,7 +184,11 @@ function finiteOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-export async function fetchModelSeries(location: ILocation, signal?: AbortSignal): Promise<IModelSeries[]> {
+export async function fetchModelSeries(
+  location: ILocation,
+  signal?: AbortSignal,
+  priority: RequestPriority = 'auto',
+): Promise<IModelSeries[]> {
   const params = new URLSearchParams({
     latitude: String(location.latitude),
     longitude: String(location.longitude),
@@ -170,7 +197,7 @@ export async function fetchModelSeries(location: ILocation, signal?: AbortSignal
     forecast_days: '7',
     timezone: 'auto',
   });
-  const data = await getJson<IModelForecastResponse>(`${FORECAST_URL}?${params.toString()}`, signal);
+  const data = await getJson<IModelForecastResponse>(`${FORECAST_URL}?${params.toString()}`, signal, { priority });
   const hourly = data.hourly;
   const times = hourly?.time;
   if (!hourly || !Array.isArray(times)) return [];
@@ -216,7 +243,10 @@ export async function searchLocations(query: string, signal?: AbortSignal): Prom
     language: 'zh',
     format: 'json',
   });
-  const data = await getJson<IGeocodingResponse>(`${GEOCODING_URL}?${params.toString()}`, signal);
+  const data = await getJson<IGeocodingResponse>(`${GEOCODING_URL}?${params.toString()}`, signal, {
+    timeoutMs: 8000,
+    priority: 'high',
+  });
   const seen = new Set<string>();
   const results: ILocation[] = [];
   for (const item of data.results ?? []) {

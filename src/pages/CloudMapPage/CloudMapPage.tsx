@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as LeafletMap } from 'leaflet';
 import {
   CloudRain,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import DataSourceFooter from '@/components/DataSourceFooter';
 import { useWeather } from '@/context/weather-context';
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { formatLocalClock } from '@/lib/cycle';
 import { RAIN_COLORS, RAIN_COLORS_COLORBLIND } from '@/lib/chart-colors';
 import { gcj02ToWgs84, wgs84ToGcj02 } from '@/lib/geo';
@@ -65,9 +66,7 @@ export default function CloudMapPage() {
     minute: null,
     playing: false,
   });
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-  );
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const sameLocation = ui.locationId === location.id;
   const playing = sameLocation && ui.playing;
@@ -99,12 +98,20 @@ export default function CloudMapPage() {
   const playbackMinute = playback.key === playbackKey && playbackKey ? playback.minute : null;
   const playbackPlaying = playback.key === playbackKey && playbackKey ? playback.playing : false;
 
+  const playbackMinuteRef = useRef<number | null>(playbackMinute);
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handleChange = () => setPrefersReducedMotion(query.matches);
-    query.addEventListener('change', handleChange);
-    return () => query.removeEventListener('change', handleChange);
+    playbackMinuteRef.current = playbackMinute;
+  }, [playbackMinute]);
+
+  // Pause all timeline/trajectory playback when the page goes into the background so it never jumps on return.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (!document.hidden) return;
+      setPlayback((previous) => (previous.playing ? { ...previous, playing: false } : previous));
+      setUi((previous) => (previous.playing ? { ...previous, playing: false } : previous));
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, []);
 
   // One continuous 12-second sweep across past track + future simulation (100 ms × 120 steps).
@@ -112,7 +119,8 @@ export default function CloudMapPage() {
   useEffect(() => {
     if (!playbackPlaying || !canStepPlayback || !playbackKey) return;
     const total = playbackEnd - playbackStart;
-    let current = playback.minute !== null ? Math.min(playbackEnd, Math.max(playbackStart, playback.minute)) : playbackStart;
+    const startMinute = playbackMinuteRef.current;
+    let current = startMinute !== null ? Math.min(playbackEnd, Math.max(playbackStart, startMinute)) : playbackStart;
     const step = total / 120;
     const timer = window.setInterval(() => {
       current = Math.min(playbackEnd, current + step);
@@ -123,7 +131,6 @@ export default function CloudMapPage() {
       }
     }, 100);
     return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playbackPlaying, playbackKey, canStepPlayback, playbackEnd, playbackStart]);
 
   const stopPlayback = useCallback(() => {
@@ -136,8 +143,9 @@ export default function CloudMapPage() {
     const center = wgs84ToGcj02(locate.user.lat, locate.user.lng);
     const zoom = map.getZoom();
     const targetZoom = zoom >= 7 && zoom <= 10 ? zoom : 8;
-    map.flyTo(center, targetZoom, { duration: 0.65 });
-  }, [map, locate.user]);
+    if (prefersReducedMotion) map.setView(center, targetZoom, { animate: false });
+    else map.flyTo(center, targetZoom, { duration: 0.65 });
+  }, [map, locate.user, prefersReducedMotion]);
 
   useEffect(() => {
     if (!playing || frames.length < 2) return;
@@ -260,11 +268,12 @@ export default function CloudMapPage() {
         const cell = frame?.cells.find((item) => item.id === cellId);
         if (cell) {
           const center = wgs84ToGcj02(cell.centroid[0], cell.centroid[1]);
-          map.flyTo(center, Math.max(map.getZoom(), 5), { duration: 0.6 });
+          if (prefersReducedMotion) map.setView(center, Math.max(map.getZoom(), 5), { animate: false });
+          else map.flyTo(center, Math.max(map.getZoom(), 5), { duration: 0.6 });
         }
       }
     },
-    [frame, map, updateUi],
+    [frame, map, prefersReducedMotion, updateUi],
   );
 
   const selectFrame = useCallback(
@@ -311,12 +320,14 @@ export default function CloudMapPage() {
     if (locate.user) {
       const center = wgs84ToGcj02(locate.user.lat, locate.user.lng);
       const zoom = map.getZoom();
-      map.flyTo(center, zoom >= 7 && zoom <= 10 ? zoom : 8, { duration: 0.7 });
+      if (prefersReducedMotion) map.setView(center, zoom >= 7 && zoom <= 10 ? zoom : 8, { animate: false });
+      else map.flyTo(center, zoom >= 7 && zoom <= 10 ? zoom : 8, { duration: 0.7 });
       return;
     }
     const center = wgs84ToGcj02(location.latitude, location.longitude);
-    map.flyTo(center, 5, { duration: 0.7 });
-  }, [locate.user, location.latitude, location.longitude, map]);
+    if (prefersReducedMotion) map.setView(center, 5, { animate: false });
+    else map.flyTo(center, 5, { duration: 0.7 });
+  }, [locate.user, location.latitude, location.longitude, map, prefersReducedMotion]);
 
   const snapshotClock = formatLocalClock(snapshot?.generatedAt ?? cycle.cycleStart);
   const isFuture = frame?.kind === 'extrapolated';
@@ -394,6 +405,7 @@ export default function CloudMapPage() {
               pickingOnMap={pickingOnMap}
               analysis={locate.analysis}
               playbackMinute={playbackMinute}
+              reducedMotion={prefersReducedMotion}
               focusTick={focusTick}
               onSelectCell={handleSelectCell}
               onMapClick={handleMapClick}
@@ -511,7 +523,7 @@ export default function CloudMapPage() {
                 onClick={resetView}
                 aria-label={locate.user ? '回到我的位置' : '回到当前城市'}
                 title={locate.user ? '回到我的位置' : '回到当前城市'}
-                className="flex size-9 items-center justify-center rounded-full border border-border/80 bg-card/90 text-foreground/85 shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
+                className="flex size-11 items-center justify-center rounded-full border border-border/80 bg-card/90 text-foreground/85 shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
               >
                 <Crosshair className="size-4" />
               </button>
@@ -520,7 +532,7 @@ export default function CloudMapPage() {
                 onClick={() => setSettingsOpen(true)}
                 aria-label="打开云图显示设置"
                 title="云图显示设置"
-                className="flex size-9 items-center justify-center rounded-full border border-primary/30 bg-card/90 text-primary shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
+                className="flex size-11 items-center justify-center rounded-full border border-primary/30 bg-card/90 text-primary shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
               >
                 <Settings2 className="size-4" />
               </button>
@@ -545,15 +557,15 @@ export default function CloudMapPage() {
               {localMode && locate.analysis ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/55 pt-1.5 text-[10px] text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block h-0.5 w-4 rounded-full bg-[#3EE0C4]" />
+                    <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
                     实况轨迹
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block h-0.5 w-4 rounded-full border-t-2 border-dashed border-[#F2B45E]" />
+                    <span className="inline-block h-0 w-4 border-t-2 border-dashed border-chart-2" />
                     外推轨迹 · 非实况
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block size-2 rounded-sm bg-[#5FB8E8]/35" />
+                    <span className="inline-block size-2 rounded-sm bg-chart-3/35" />
                     不确定走廊
                   </span>
                 </div>
@@ -595,7 +607,7 @@ export default function CloudMapPage() {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
+          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
             <span className="shrink-0">估测雨强 mm/h</span>
             {LEGEND_LABELS.map((label, index) => (
               <span key={label} className="flex shrink-0 items-center gap-1 text-foreground/80">
@@ -609,17 +621,17 @@ export default function CloudMapPage() {
           </div>
 
           {localMode && locate.analysis ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 overscroll-x-contain rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 rounded-full bg-[#3EE0C4]" />
+                <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
                 实况轨迹
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 rounded-full border-t-2 border-dashed border-[#F2B45E]" />
+                <span className="inline-block h-0 w-4 border-t-2 border-dashed border-chart-2" />
                 外推轨迹 · 非实况
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block size-2 rounded-sm bg-[#5FB8E8]/35" />
+                <span className="inline-block size-2 rounded-sm bg-chart-3/35" />
                 不确定走廊
               </span>
             </div>

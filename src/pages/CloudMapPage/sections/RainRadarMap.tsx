@@ -21,11 +21,12 @@ import type { ILocation } from '@/types/weather';
 const AMAP_TILE_URL =
   'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
 
-const PAST_TRACK_COLOR = '#3EE0C4';
-const FUTURE_TRACK_COLOR = '#F2B45E';
-const PAST_TRACK_COLORBLIND = '#0072B2';
-const FUTURE_TRACK_COLORBLIND = '#E69F00';
-const CORRIDOR_COLOR = '#5FB8E8';
+// Leaflet SVG/Canvas path options require concrete color strings; mirror theme tokens via chart-colors.ts.
+const PAST_TRACK_COLOR = CHART_COLORS.primary;
+const FUTURE_TRACK_COLOR = CHART_COLORS.chart2;
+const PAST_TRACK_COLORBLIND = RAIN_COLORS_COLORBLIND[1];
+const FUTURE_TRACK_COLORBLIND = RAIN_COLORS_COLORBLIND[5];
+const CORRIDOR_COLOR = CHART_COLORS.chart3;
 
 interface RainRadarMapProps {
   location: ILocation;
@@ -40,6 +41,7 @@ interface RainRadarMapProps {
   pickingOnMap: boolean;
   analysis: ILocalRainAnalysis | null;
   playbackMinute: number | null;
+  reducedMotion?: boolean;
   focusTick: number;
   onSelectCell: (cellId: string | null) => void;
   onMapClick: (lat: number, lng: number) => void;
@@ -88,7 +90,15 @@ function MapController({
   return null;
 }
 
-function LocationFollower({ location, hasUser }: { location: ILocation; hasUser: boolean }) {
+function LocationFollower({
+  location,
+  hasUser,
+  reducedMotion,
+}: {
+  location: ILocation;
+  hasUser: boolean;
+  reducedMotion: boolean;
+}) {
   const map = useMap();
   const previousId = useRef(location.id);
   useEffect(() => {
@@ -96,8 +106,9 @@ function LocationFollower({ location, hasUser }: { location: ILocation; hasUser:
     previousId.current = location.id;
     if (hasUser) return;
     const center = wgs84ToGcj02(location.latitude, location.longitude);
-    map.flyTo(center, Math.max(map.getZoom(), 5), { duration: 0.8 });
-  }, [location, map, hasUser]);
+    if (reducedMotion) map.setView(center, Math.max(map.getZoom(), 5), { animate: false });
+    else map.flyTo(center, Math.max(map.getZoom(), 5), { duration: 0.8 });
+  }, [location, map, hasUser, reducedMotion]);
   return null;
 }
 
@@ -105,10 +116,12 @@ function AnalysisFocusController({
   analysis,
   user,
   focusTick,
+  reducedMotion,
 }: {
   analysis: ILocalRainAnalysis | null;
   user: IUserPosition | null;
   focusTick: number;
+  reducedMotion: boolean;
 }) {
   const map = useMap();
   const lastKeyRef = useRef('');
@@ -122,8 +135,9 @@ function AnalysisFocusController({
     for (const point of analysis.track) points.push(wgs84ToGcj02(point.centroid[0], point.centroid[1]));
     for (const state of analysis.future) points.push(wgs84ToGcj02(state.centroid[0], state.centroid[1]));
     const bounds = points as LatLngBoundsExpression;
-    map.fitBounds(bounds, { padding: [42, 42], maxZoom: 9, animate: true, duration: 0.65 });
-  }, [analysis, user, focusTick, map]);
+    if (reducedMotion) map.fitBounds(bounds, { padding: [42, 42], maxZoom: 9, animate: false });
+    else map.fitBounds(bounds, { padding: [42, 42], maxZoom: 9, animate: true, duration: 0.65 });
+  }, [analysis, user, focusTick, map, reducedMotion]);
   return null;
 }
 
@@ -181,6 +195,7 @@ export default function RainRadarMap({
   pickingOnMap,
   analysis,
   playbackMinute,
+  reducedMotion = false,
   focusTick,
   onSelectCell,
   onMapClick,
@@ -212,7 +227,7 @@ export default function RainRadarMap({
 
   const pastColor = settings.colorBlind ? PAST_TRACK_COLORBLIND : PAST_TRACK_COLOR;
   const futureColor = settings.colorBlind ? FUTURE_TRACK_COLORBLIND : FUTURE_TRACK_COLOR;
-  const nearestColor = settings.colorBlind ? '#E69F00' : '#F2B45E';
+  const nearestColor = settings.colorBlind ? RAIN_COLORS_COLORBLIND[5] : CHART_COLORS.chart2;
 
   const band = analysis?.band ?? null;
   const bandGcj = useMemo(
@@ -292,8 +307,8 @@ export default function RainRadarMap({
         />
       ) : null}
 
-      <LocationFollower location={location} hasUser={Boolean(userGcj)} />
-      <AnalysisFocusController analysis={analysis} user={user} focusTick={focusTick} />
+      <LocationFollower location={location} hasUser={Boolean(userGcj)} reducedMotion={reducedMotion} />
+      <AnalysisFocusController analysis={analysis} user={user} focusTick={focusTick} reducedMotion={reducedMotion} />
 
       {!localMode && location ? (
         <>
@@ -375,7 +390,7 @@ export default function RainRadarMap({
             center={userGcj}
             radius={6}
             pathOptions={{
-              color: '#FFFFFF',
+              color: CHART_COLORS.foreground,
               fillColor: CHART_COLORS.primary,
               fillOpacity: 1,
               weight: 2.2,
@@ -462,7 +477,7 @@ export default function RainRadarMap({
                     radius={label ? 4.2 : 3.2}
                     interactive={false}
                     pathOptions={{
-                      color: '#061219',
+                      color: CHART_COLORS.background,
                       fillColor: pastColor,
                       fillOpacity: 1,
                       weight: 1.5,
@@ -573,7 +588,7 @@ export default function RainRadarMap({
                 interactive={false}
                 className="trajectory-marker"
                 pathOptions={{
-                  color: '#FFFFFF',
+                  color: CHART_COLORS.foreground,
                   fillColor: playbackState.future ? futureColor : pastColor,
                   fillOpacity: 1,
                   weight: 2.2,

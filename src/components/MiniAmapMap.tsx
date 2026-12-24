@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
+import { CHART_COLORS } from '@/lib/chart-colors';
 import { wgs84ToGcj02 } from '@/lib/geo';
 import type { ILocation } from '@/types/weather';
 
@@ -46,7 +47,7 @@ export default function MiniAmapMap({ location, radarHost, radarPath, radarOpaci
       <CircleMarker
         center={center}
         radius={4.5}
-        pathOptions={{ color: '#3EE0C4', fillColor: '#3EE0C4', fillOpacity: 1, weight: 2 }}
+        pathOptions={{ color: CHART_COLORS.primary, fillColor: CHART_COLORS.primary, fillOpacity: 1, weight: 2 }}
       >
         <Tooltip permanent direction="top" offset={[0, -8]} className="city-tooltip">
           {location.name}

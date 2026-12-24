@@ -11,7 +11,20 @@ export default function AppHeader() {
   const { location, refresh, refreshing, loading, forecast, snapshot, cycle, tempMode } = useWeather();
   const [searchOpen, setSearchOpen] = useState(false);
   const snapshotClock = formatLocalClock(snapshot?.generatedAt ?? snapshot?.cycleStart ?? cycle.cycleStart);
+  const isStale = Boolean(snapshot && snapshot.cycleKey !== cycle.cycleKey);
   const tempSuffix = tempMode === 'feels' ? '体感' : '气温';
+  const syncLabel = refreshing
+    ? '正在同步'
+    : !snapshot
+      ? '等待数据'
+      : isStale
+        ? '待同步'
+        : `${snapshotClock} 快照`;
+  const syncHint = refreshing
+    ? '正在后台同步天气数据，完成后静默更新，不弹窗打扰'
+    : isStale || !snapshot
+      ? '当前快照非最新周期，点击立即同步'
+      : '每 15 分钟自动更新；页面切到后台时暂停同步，回到页面后静默更新，点击可立即检查';
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/88 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
@@ -42,7 +55,7 @@ export default function AppHeader() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors',
+                    'flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors',
                     isActive
                       ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
@@ -57,19 +70,32 @@ export default function AppHeader() {
         </nav>
 
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <span
-            className="hidden items-center gap-1.5 rounded-full border border-border/80 bg-card/65 px-3 py-2 text-[11px] text-muted-foreground lg:inline-flex"
-            title="统一快照每 15 分钟生成；周期内刷新直接读取本地缓存"
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            aria-label={`天气状态：${syncLabel}，${tempSuffix}口径。${syncHint}`}
+            className={cn(
+              'hidden min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors lg:inline-flex',
+              isStale || !snapshot
+                ? 'border-warning/40 bg-warning/10 text-warning hover:bg-warning/15'
+                : 'border-border/80 bg-card/65 text-muted-foreground hover:bg-secondary hover:text-foreground',
+            )}
+            title={syncHint}
           >
-            <Clock3 className="size-3.5 text-primary" />
-            <span className="tabular-nums">{snapshotClock} 快照</span>
+            {refreshing ? (
+              <RefreshCw className="size-3.5 animate-spin text-primary" />
+            ) : (
+              <Clock3 className={cn('size-3.5', isStale ? 'text-warning' : 'text-primary')} />
+            )}
+            <span className="tabular-nums">{syncLabel}</span>
             <span className="text-muted-foreground/60">·</span>
             <span>{tempSuffix}</span>
-          </span>
+          </button>
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="flex min-w-0 max-w-[118px] items-center gap-1.5 rounded-full border border-border bg-card/75 px-2.5 py-2 text-sm transition-colors hover:bg-secondary sm:max-w-[220px] sm:px-3"
+            className="flex min-h-11 min-w-0 max-w-[118px] items-center gap-1.5 rounded-full border border-border bg-card/75 px-2.5 py-2 text-sm transition-colors hover:bg-secondary sm:max-w-[220px] sm:px-3 lg:min-h-10"
             aria-label={`切换城市，当前为 ${location.name}`}
           >
             <MapPin className="size-4 shrink-0 text-primary" />
@@ -80,9 +106,9 @@ export default function AppHeader() {
             type="button"
             onClick={refresh}
             disabled={refreshing || (loading && !forecast)}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card/75 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-wait disabled:opacity-55"
-            aria-label="刷新天气数据"
-            title="刷新：同一 15 分钟周期内直接读取缓存"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-card/75 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-wait disabled:opacity-55 sm:size-10"
+            aria-label="立即同步天气数据"
+            title="立即同步：同一 15 分钟周期内直接确认最新缓存"
           >
             <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
           </button>

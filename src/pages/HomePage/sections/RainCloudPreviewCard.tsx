@@ -4,7 +4,7 @@ import { ArrowUpRight, Radar } from 'lucide-react';
 import MiniAmapMap from '@/components/MiniAmapMap';
 import { useWeather } from '@/context/weather-context';
 import { formatLocalClock } from '@/lib/cycle';
-import { buildRainTimeline, fetchRainViewerMeta } from '@/lib/radar';
+import { fetchRainViewerMeta } from '@/lib/radar';
 
 interface IPreviewRadar {
   host: string;
@@ -13,33 +13,34 @@ interface IPreviewRadar {
 }
 
 export default function RainCloudPreviewCard() {
-  const { location } = useWeather();
+  const { location, cycle } = useWeather();
   const [radar, setRadar] = useState<IPreviewRadar | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
+    if (document.hidden) return;
     const controller = new AbortController();
     let active = true;
     fetchRainViewerMeta(controller.signal)
       .then((meta) => {
         if (!active) return;
-        const frames = buildRainTimeline(meta);
-        const latestObserved = [...frames].reverse().find((frame) => frame.kind === 'observed' && frame.radarPath);
-        if (!latestObserved?.radarPath) {
-          setState('error');
+        const latestObserved = meta.frames[meta.frames.length - 1];
+        if (!latestObserved?.path) {
+          setState((prev) => (prev === 'ready' ? prev : 'error'));
           return;
         }
-        setRadar({ host: meta.host, path: latestObserved.radarPath, time: latestObserved.radarTime ?? latestObserved.displayTime });
+        setRadar({ host: meta.host, path: latestObserved.path, time: latestObserved.time * 1000 });
         setState('ready');
       })
       .catch(() => {
-        if (active) setState('error');
+        // Keep the last good radar preview visible when a background refresh fails.
+        if (active) setState((prev) => (prev === 'ready' ? prev : 'error'));
       });
     return () => {
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [cycle.cycleKey]);
 
   return (
     <Link

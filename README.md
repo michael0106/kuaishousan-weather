@@ -184,3 +184,11 @@ GitHub Pages 工作流权限为 `contents: read`、`pages: write`、`id-token: w
 ## License
 
 源码以 [MIT License](LICENSE) 开源（Copyright © 2026 快收伞（Open彩云） contributors）。第三方天气数据、雷达图、地图服务与素材不纳入 MIT 授权范围，详见「数据源与署名」。
+
+## 快照更新与通知策略（交互优化版）
+
+- **15 分钟统一快照**：全站（天气首页、分时预报、降水云图）共享同一份按 15 分钟对齐的数据快照；同一周期内优先读取本地缓存。
+- **后台静默、回页补齐**：页面切到后台（`document.hidden`）时暂停定时边界任务与自动拉取，不发起后台天气请求，也绝不弹出任何刷新 toast。重新回到页面、浏览器前进/后退缓存恢复（`pageshow`）或网络恢复（`online`）时，只触发一次单实例（single-flight）静默同步；后台请求以低优先级（`fetch priority: low`）发起，不抢占前台交互。
+- **零自动弹窗、单实例反馈**：自动更新成功或失败都不使用 toast，状态统一在页头快照胶囊（`HH:MM 快照` / `正在同步` / `待同步`）与现有旧快照角标内联呈现，失败时保留当前数据不闪空。只有用户主动点击「立即同步」才反馈结果，且使用固定 toast `id` 替换叠加、全局 `Toaster` 限制 `visibleToasts={1}`。
+- **跨标签页协同**：其他标签页写入同周期新快照时，当前页通过 `storage` 事件直接复用本地缓存，不重复请求。
+- **现代 Web 标准**：请求统一使用 `AbortSignal.timeout` / `AbortSignal.any` 超时取消与可读中文错误；`prefers-reduced-motion` 按组件精细降级（保留颜色过渡、关闭脉冲与位移动画）；Tabs 采用手动激活 + 漫游 tabindex + 方向键/Home/End；横向滚动容器加 `overscroll-behavior-x: contain` 与滚动驱动边缘渐隐。

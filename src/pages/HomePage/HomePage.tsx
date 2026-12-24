@@ -29,11 +29,13 @@ export default function HomePage() {
         <HourlyStrip />
       </div>
 
-      <DetailsRow />
+      <div className="contain-offscreen space-y-5">
+        <DetailsRow />
 
-      <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[0.94fr_1.16fr]">
-        <RainCloudPreviewCard />
-        <SevenDayCard />
+        <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[0.94fr_1.16fr]">
+          <RainCloudPreviewCard />
+          <SevenDayCard />
+        </div>
       </div>
 
       <DataSourceFooter />

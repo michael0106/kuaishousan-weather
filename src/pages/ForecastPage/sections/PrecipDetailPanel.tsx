@@ -1,5 +1,7 @@
-import { Info } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { useWeather } from '@/context/weather-context';
+import { cn } from '@/lib/utils';
 import PrecipDetailChart from '@/pages/ForecastPage/sections/PrecipDetailChart';
 
 const MILESTONES = [
@@ -12,11 +14,19 @@ const MILESTONES = [
 
 export default function PrecipDetailPanel() {
   const { nowcast, primarySource } = useWeather();
+  const [minuteOffset, setMinuteOffset] = useState(0);
   if (!nowcast) return null;
+
+  const points = nowcast.points;
+  const maxMinute = Math.min(120, ((points.length - 1) * 5) || 120);
+  const clampedMinute = Math.min(maxMinute, Math.max(0, minuteOffset));
+  const pointIndex = Math.min(points.length - 1, Math.round(clampedMinute / 5));
+  const activePoint = points[pointIndex] ?? points[0];
 
   const milestonePoints = MILESTONES.map((item) => ({
     ...item,
-    point: nowcast.points[item.index],
+    minute: item.index * 5,
+    point: points[item.index],
   }));
 
   return (
@@ -65,20 +75,98 @@ export default function PrecipDetailPanel() {
         </div>
       </div>
 
+      {activePoint ? (
+        <div className="mt-5 rounded-[22px] border border-border/70 bg-background/35 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] text-muted-foreground">正在查看时刻 · 按 5 分钟步进</p>
+              <p className="mt-1 flex items-baseline gap-2.5">
+                <span className="font-display text-2xl font-semibold tracking-wide text-foreground">
+                  {activePoint.label}
+                </span>
+                <span className="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary">
+                  {clampedMinute === 0 ? '现在' : `未来 +${clampedMinute} 分钟`}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-right">
+              <div>
+                <p className="text-[10px] text-muted-foreground">降水强度</p>
+                <p className="font-display text-xl font-semibold text-primary">{activePoint.precipitation.toFixed(2)} mm/h</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-muted-foreground">概率 / 气温</p>
+                <p className="font-display text-xl font-semibold text-foreground">
+                  {activePoint.probability}%{' '}
+                  <span className="text-sm font-normal text-muted-foreground">· {activePoint.temperature.toFixed(1)}°</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMinuteOffset(Math.max(0, clampedMinute - 5))}
+              disabled={clampedMinute <= 0}
+              aria-label="后退 5 分钟"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-3 text-xs font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="size-4" />
+              5 分钟
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={maxMinute}
+              step={5}
+              value={clampedMinute}
+              onChange={(event) => setMinuteOffset(Number(event.target.value))}
+              aria-label="按 5 分钟调整查看时刻"
+              aria-valuetext={`${activePoint.label}，${clampedMinute === 0 ? '现在' : `未来 ${clampedMinute} 分钟`}`}
+              className="min-h-11 w-full accent-primary"
+            />
+            <button
+              type="button"
+              onClick={() => setMinuteOffset(Math.min(maxMinute, clampedMinute + 5))}
+              disabled={clampedMinute >= maxMinute}
+              aria-label="前进 5 分钟"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-3 text-xs font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              5 分钟
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-5 rounded-[22px] border border-border/70 bg-background/35 p-3 sm:p-5">
-        <PrecipDetailChart points={nowcast.points} />
+        <PrecipDetailChart points={points} activeMinutesFromNow={activePoint ? clampedMinute : null} />
 
         <div className="mt-5 border-t border-border/60 pt-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-foreground/85">关键节点</span>
+            <span className="text-xs font-medium text-foreground/85">关键节点（点击跳转）</span>
             <span className="text-[11px] text-muted-foreground">未来 120 分钟 · 每 5 分钟一个点</span>
           </div>
-          <div className="mt-3 grid grid-cols-5 divide-x divide-border rounded-2xl bg-secondary/45 py-3">
-            {milestonePoints.map(({ index, label, point }) =>
+          <div className="mt-3 grid grid-cols-5 gap-1.5 rounded-2xl bg-secondary/45 p-1.5 sm:gap-2">
+            {milestonePoints.map(({ index, minute, label, point }) =>
               point ? (
-                <div key={index} className="min-w-0 px-1.5 text-center sm:px-3 sm:text-left">
-                  <p className="text-[10px] text-muted-foreground sm:text-[11px]">{label}</p>
-                  <p className="mt-0.5 font-display text-sm font-medium tracking-wide text-foreground/80">
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setMinuteOffset(minute)}
+                  aria-pressed={clampedMinute === minute}
+                  className={cn(
+                    'min-w-0 rounded-xl px-1.5 py-2.5 text-center transition-colors sm:px-3 sm:text-left',
+                    clampedMinute === minute
+                      ? 'bg-primary/14 text-foreground ring-1 ring-primary/45'
+                      : 'hover:bg-secondary/80',
+                  )}
+                >
+                  <p className={cn('text-[10px] sm:text-[11px]', clampedMinute === minute ? 'font-medium text-primary' : 'text-muted-foreground')}>
+                    {label}
+                  </p>
+                  <p className="mt-0.5 font-display text-sm font-medium tracking-wide text-foreground/85">
                     {point.label}
                   </p>
                   <p className="mt-1.5 font-display text-lg font-semibold leading-none sm:text-[22px]">
@@ -86,7 +174,7 @@ export default function PrecipDetailPanel() {
                     <span className="ml-0.5 text-[10px] font-medium text-muted-foreground">mm/h</span>
                   </p>
                   <p className="mt-1 text-[10px] text-muted-foreground">概率 {point.probability}%</p>
-                </div>
+                </button>
               ) : null,
             )}
           </div>
