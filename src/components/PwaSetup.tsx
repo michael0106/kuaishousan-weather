@@ -38,16 +38,16 @@ export default function PwaSetup() {
     prependLink('apple-touch-icon', `${base}icons/icon-180.png`, { sizes: '180x180' });
     prependLink('icon', `${base}icons/icon-32.png`, { sizes: '32x32', type: 'image/png' });
 
-    const ensureMeta = (name: string, content: string) => {
+    const ensureMeta = (name: string, content: string, overwrite = true) => {
       let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
       if (!meta) {
         meta = document.createElement('meta');
         meta.name = name;
         document.head.appendChild(meta);
       }
-      meta.content = content;
+      if (overwrite || !meta.content) meta.content = content;
     };
-    ensureMeta('theme-color', '#061219');
+    ensureMeta('theme-color', document.documentElement.classList.contains('dark') ? '#000000' : '#f2f2f7', false);
     ensureMeta('apple-mobile-web-app-capable', 'yes');
     ensureMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
     ensureMeta('apple-mobile-web-app-title', '快收伞');

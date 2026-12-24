@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Map as LeafletMap } from 'leaflet';
 import {
   CloudRain,
@@ -12,6 +12,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import DataSourceFooter from '@/components/DataSourceFooter';
+import { Button } from '@/components/ui/button';
 import { useWeather } from '@/context/weather-context';
 import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion';
 import { formatLocalClock } from '@/lib/cycle';
@@ -19,6 +20,7 @@ import { RAIN_COLORS, RAIN_COLORS_COLORBLIND } from '@/lib/chart-colors';
 import { gcj02ToWgs84, wgs84ToGcj02 } from '@/lib/geo';
 import { RADAR_PAST_SLOTS } from '@/lib/radar';
 import {
+  DEFAULT_CLOUD_SETTINGS,
   readCloudSettings,
   readMapView,
   saveCloudSettings,
@@ -33,6 +35,20 @@ import RainCellPanel from '@/pages/CloudMapPage/sections/RainCellPanel';
 import RainRadarMap from '@/pages/CloudMapPage/sections/RainRadarMap';
 import RainTimeline from '@/pages/CloudMapPage/sections/RainTimeline';
 import type { ICloudMapSettings } from '@/types/radar';
+
+
+function subscribeCloudSettings(callback: () => void): () => void {
+  window.addEventListener('ksy-cloud-settings', callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    window.removeEventListener('ksy-cloud-settings', callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+function getColorBlindSnapshot(): boolean {
+  return readCloudSettings().colorBlind;
+}
 
 const LEGEND_LABELS = ['0.1', '0.5', '2.5', '8', '16', '50+'];
 
@@ -77,7 +93,13 @@ export default function CloudMapPage() {
   );
   const initialZoom = initialView?.zoom ?? 5;
 
-  const palette = settings.colorBlind ? RAIN_COLORS_COLORBLIND : RAIN_COLORS;
+  // Subscribe to external cloud-settings store (Appearance popover, this dialog, cross-tab storage).
+  const globalColorBlind = useSyncExternalStore(subscribeCloudSettings, getColorBlindSnapshot, () => false);
+  const effectiveSettings = useMemo<ICloudMapSettings>(
+    () => ({ ...settings, colorBlind: globalColorBlind }),
+    [settings, globalColorBlind],
+  );
+  const palette = effectiveSettings.colorBlind ? RAIN_COLORS_COLORBLIND : RAIN_COLORS;
   const safeFrameIndex = frames.length > 0 ? Math.min(Math.max(0, ui.frameIndex), frames.length - 1) : 0;
   const frame = frames[safeFrameIndex] ?? null;
 
@@ -179,6 +201,7 @@ export default function CloudMapPage() {
     setSettings(next);
     saveCloudSettings(next);
   }, []);
+
 
   const handleViewChange = useCallback(
     (center: [number, number], zoom: number) => {
@@ -332,35 +355,31 @@ export default function CloudMapPage() {
   const snapshotClock = formatLocalClock(snapshot?.generatedAt ?? cycle.cycleStart);
   const isFuture = frame?.kind === 'extrapolated';
   const selectedCell = visibleCells.find((cell) => cell.id === selectedCellId) ?? null;
+  const busyLocating = locate.phase === 'locating' || locate.phase === 'analyzing';
 
   return (
-    <main className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-primary">
-            OBSERVATION · PRECIPITATION
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold sm:text-[28px]">降水云团</h1>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-            默认只看正在下雨的云团：降水回波、雨团边界、面积、雨势与移动；点击「一键定位」找出离你最近的雨带、过去轨迹与未来 60 分钟连续外推。
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] text-foreground sm:text-[34px]">
+            降水云团
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
+            实时雷达回波、雨团边界与移动方向；一键定位离你最近的雨带及连续运动轨迹。
           </p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-          <button
+
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
             type="button"
             onClick={handleOneTap}
             aria-label="一键定位并查找最近雨带"
-            className={cn(
-              'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all',
-              localMode
-                ? 'bg-primary text-primary-foreground shadow-[0_8px_24px_-12px_rgba(62,224,196,0.85)] hover:opacity-95'
-                : 'border border-primary/45 bg-primary/10 text-primary hover:bg-primary/15',
-            )}
+            className="rounded-full px-4 shadow-sm"
           >
-            {locate.phase === 'locating' || locate.phase === 'analyzing' ? (
-              <LoaderCircle className="size-4 animate-spin" />
+            {busyLocating ? (
+              <LoaderCircle className="size-4 motion-safe:animate-spin" />
             ) : (
-              <Crosshair className="size-4" />
+              <Crosshair className="size-4" strokeWidth={2} />
             )}
             {locate.phase === 'locating'
               ? '定位中…'
@@ -369,34 +388,38 @@ export default function CloudMapPage() {
                 : localMode
                   ? '重新定位'
                   : '一键定位'}
-          </button>
-          <span className="flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1.5 text-foreground/85">
-            <MapPin className="size-3.5 text-primary" />
+          </Button>
+
+          <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--fill-2)] px-3 text-[13px] font-medium text-foreground">
+            <MapPin className="size-3.5 text-accent-text" strokeWidth={2} />
             {location.name}
           </span>
-          <span className="rounded-full border border-border bg-card/70 px-3 py-1.5" title="天气统一快照周期，雷达按自身节奏更新">
-            {snapshotClock} 快照 · {cycle.cycleKey === snapshot?.cycleKey ? '当前周期' : '等待更新'}
-          </span>
-          <button
+
+          <Button
             type="button"
+            variant="outline"
             onClick={retry}
             disabled={status === 'loading'}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1.5 text-foreground/85 transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60"
+            className="rounded-full px-3.5"
           >
-            <RefreshCw className={cn('size-3.5', status === 'loading' && 'animate-spin')} />
+            <RefreshCw className={cn('size-3.5', status === 'loading' && 'motion-safe:animate-spin')} />
             刷新雨团
-          </button>
+          </Button>
+
+          <span className="hidden text-[12px] text-muted-foreground tabular-nums xl:inline" title="天气统一快照周期，雷达按自身节奏更新">
+            {snapshotClock} 快照
+          </span>
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_390px]">
-        <section className="flex min-w-0 flex-col gap-3">
-          <div className="relative isolate h-[54dvh] min-h-[390px] w-full min-w-0 overflow-hidden rounded-[26px] border border-border bg-background sm:h-[60dvh] lg:h-[calc(100dvh-21rem)] lg:min-h-[470px]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <section className="flex min-w-0 flex-col gap-3" aria-label="降水雷达地图与时间轴">
+          <div className="relative isolate h-[54dvh] scroll-mt-20 min-h-[400px] w-full min-w-0 overflow-hidden rounded-[22px] border border-card-border bg-card shadow-[var(--shadow-card)] sm:h-[60dvh] lg:h-[calc(100dvh-21rem)] lg:min-h-[470px]">
             <RainRadarMap
               location={location}
               meta={meta}
               frame={frame}
-              settings={settings}
+              settings={effectiveSettings}
               selectedCellId={selectedCellId}
               initialCenter={mapInitialCenter}
               initialZoom={initialZoom}
@@ -414,55 +437,54 @@ export default function CloudMapPage() {
             />
 
             {alerts.length > 0 ? (
-              <div className="pointer-events-none absolute left-3 top-3 z-[650] hidden max-w-[calc(100%-6rem)] items-center gap-1.5 rounded-full border border-warning/40 bg-warning/12 px-2.5 py-1 text-[10px] font-medium text-warning backdrop-blur-xl sm:left-auto sm:right-[4.75rem] sm:top-4 sm:flex">
+              <div className="glass-map-hud pointer-events-none absolute left-3 top-[128px] z-[650] hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-warning sm:left-auto sm:right-[4.5rem] sm:top-4 sm:flex">
                 <TriangleAlert className="size-3.5" />
                 官方预警 {alerts.length} 条
               </div>
             ) : null}
 
-            <div className="pointer-events-none absolute left-3 top-3 z-[700] w-[224px] max-w-[calc(100%-7.5rem)] rounded-2xl border border-border/80 bg-card/88 p-3 shadow-lg backdrop-blur-xl sm:left-4 sm:top-4 sm:w-[256px] sm:p-3.5">
-              <p className="font-display text-[10px] font-semibold tracking-[0.2em] text-primary">
-                PRECIP CELLS · LIVE RADAR
-              </p>
-              <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-                <MapPin className="size-4 shrink-0 text-primary" />
-                <span className="truncate">
-                  {localMode
-                    ? locate.user?.source === 'manual'
-                      ? '手动选定位置'
-                      : '我的位置'
-                    : location.name}
-                </span>
+            {/* Map status HUD — functional layer glass with solid contrast backing */}
+            <div className="glass-map-hud pointer-events-none absolute left-3 top-3 z-[700] w-[212px] max-w-[calc(100%-4.5rem)] rounded-[16px] p-3 sm:left-4 sm:top-4 sm:w-[248px] sm:p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-foreground">
+                  <MapPin className="size-3.5 shrink-0 text-accent-text" strokeWidth={2} />
+                  <span className="truncate">
+                    {localMode
+                      ? locate.user?.source === 'manual'
+                        ? '手动选定位置'
+                        : '我的位置'
+                      : location.name}
+                  </span>
+                </p>
                 <span
                   className={cn(
-                    'ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium',
+                    'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
                     localMode || isFuture
-                      ? 'border-chart-2/35 bg-chart-2/8 text-chart-2'
-                      : 'border-primary/25 bg-primary/8 text-primary',
+                      ? 'bg-warning/12 text-warning'
+                      : 'bg-[color-mix(in_srgb,var(--accent-fill)_12%,var(--card))] text-accent-text',
                   )}
                 >
                   {localMode
                     ? locate.phase === 'picking'
                       ? '地图选点'
-                      : locate.phase === 'analyzing' || locate.phase === 'locating'
+                      : busyLocating
                         ? '追踪中'
                         : '局部追雨'
                     : frame
                       ? isFuture
                         ? '外推估计'
-                        : '雷达实况'
+                        : '实况'
                       : '加载中'}
                 </span>
-              </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+              </div>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
                 {localMode ? (
                   locate.analysis ? (
                     <>
                       实况基准 {formatLocalClock(locate.analysis.latestTime)} · 最近雨带{' '}
-                      <span className="font-medium text-foreground/85">
+                      <span className="font-semibold text-foreground">
                         {Math.round(locate.analysis.nearestDistanceKm)} km
-                      </span>{' '}
-                      · 外推估计 · 非实况
+                      </span>
                     </>
                   ) : locate.phase === 'picking' ? (
                     '在地图上点一下，选作我的位置'
@@ -476,46 +498,46 @@ export default function CloudMapPage() {
                 ) : frame ? (
                   <>
                     {formatLocalClock(frame.displayTime)} · 成规模雨团{' '}
-                    <span className="font-medium text-foreground/85">{visibleCells.length} 个</span>
-                    {frame.kind === 'observed' && frame.radarTime ? ` · 雷达帧 ${formatLocalClock(frame.radarTime)}` : ''}
+                    <span className="font-semibold text-foreground">{visibleCells.length} 个</span>
                   </>
                 ) : (
                   '正在获取雷达实况…'
                 )}
               </p>
               {analyzing && frame ? (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                  <LoaderCircle className="size-3 animate-spin" />
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <LoaderCircle className="size-3 motion-safe:animate-spin" />
                   正在补齐其余时间轴帧…
                 </p>
               ) : null}
               {frame ? (
-                <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/80">
+                <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
                   {isFuture
-                    ? '外推帧按最新实况雨团的移动向量平移，仅供趋势参考。'
-                    : '只显示达到面积阈值的降雨回波；云团覆盖面积待卫星云顶数据接入。'}
+                    ? '按最新雨团移动向量平移外推，仅供趋势参考。'
+                    : '显示达到面积阈值的降雨回波与强度估测。'}
                 </p>
               ) : null}
             </div>
 
+            {/* Apple Maps style zoom & HUD buttons — 44x44pt targets */}
             <div className="absolute right-3 top-3 z-[800] flex flex-col items-center gap-2 sm:right-4 sm:top-4">
-              <div className="flex flex-col overflow-hidden rounded-full border border-border/80 bg-card/90 shadow-lg backdrop-blur-xl">
+              <div className="glass-map-hud flex flex-col items-center overflow-hidden rounded-full">
                 <button
                   type="button"
                   onClick={() => map?.zoomIn()}
                   aria-label="放大地图"
-                  className="flex size-9 items-center justify-center text-foreground/85 transition-colors hover:bg-secondary"
+                  className="flex size-11 items-center justify-center text-foreground transition-colors hover:bg-[var(--fill-1)] active:bg-[var(--fill-2)]"
                 >
-                  <Plus className="size-4" />
+                  <Plus className="size-[18px]" strokeWidth={2} />
                 </button>
-                <span className="mx-2 h-px bg-border/70" aria-hidden="true" />
+                <span className="h-px w-5 bg-[var(--separator-strong)] opacity-50" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => map?.zoomOut()}
                   aria-label="缩小地图"
-                  className="flex size-9 items-center justify-center text-foreground/85 transition-colors hover:bg-secondary"
+                  className="flex size-11 items-center justify-center text-foreground transition-colors hover:bg-[var(--fill-1)] active:bg-[var(--fill-2)]"
                 >
-                  <Minus className="size-4" />
+                  <Minus className="size-[18px]" strokeWidth={2} />
                 </button>
               </div>
               <button
@@ -523,31 +545,31 @@ export default function CloudMapPage() {
                 onClick={resetView}
                 aria-label={locate.user ? '回到我的位置' : '回到当前城市'}
                 title={locate.user ? '回到我的位置' : '回到当前城市'}
-                className="flex size-11 items-center justify-center rounded-full border border-border/80 bg-card/90 text-foreground/85 shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
+                className="glass-map-hud flex size-11 items-center justify-center rounded-full text-foreground transition-transform active:scale-95"
               >
-                <Crosshair className="size-4" />
+                <Crosshair className="size-[18px]" strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label="打开云图显示设置"
                 title="云图显示设置"
-                className="flex size-11 items-center justify-center rounded-full border border-primary/30 bg-card/90 text-primary shadow-lg backdrop-blur-xl transition-colors hover:bg-secondary"
+                className="glass-map-hud flex size-11 items-center justify-center rounded-full text-foreground transition-transform active:scale-95"
               >
-                <Settings2 className="size-4" />
+                <Settings2 className="size-[18px]" strokeWidth={1.9} />
               </button>
             </div>
 
-            <div className="pointer-events-none absolute bottom-3 left-3 z-[700] hidden rounded-xl border border-border/75 bg-card/88 px-3 py-2 shadow-lg backdrop-blur-xl sm:block">
-              <p className="flex items-center justify-between gap-4 text-[10px] text-muted-foreground">
+            <div className="glass-map-hud pointer-events-none absolute bottom-8 left-3 z-[700] hidden rounded-[14px] px-3 py-2.5 sm:bottom-3 sm:block">
+              <p className="flex items-center justify-between gap-4 text-[11px] text-muted-foreground">
                 <span>估测雨强 mm/h</span>
                 <span>颜色越暖越强</span>
               </p>
               <div className="mt-1.5 flex items-center gap-2.5">
                 {LEGEND_LABELS.map((label, index) => (
-                  <span key={label} className="flex items-center gap-1 text-[10px] text-foreground/80">
+                  <span key={label} className="flex items-center gap-1 text-[11px] font-medium text-foreground tabular-nums">
                     <span
-                      className="size-2 rounded-full"
+                      className="size-2.5 rounded-full"
                       style={{ backgroundColor: palette[index + 1] ?? palette[1] }}
                     />
                     {label}
@@ -555,64 +577,51 @@ export default function CloudMapPage() {
                 ))}
               </div>
               {localMode && locate.analysis ? (
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/55 pt-1.5 text-[10px] text-muted-foreground">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--separator)] pt-2 text-[11px] text-foreground">
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
+                    <span className="inline-block h-0.5 w-4 rounded-full bg-[var(--accent-fill)]" />
                     实况轨迹
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="inline-block h-0 w-4 border-t-2 border-dashed border-chart-2" />
-                    外推轨迹 · 非实况
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block size-2 rounded-sm bg-chart-3/35" />
-                    不确定走廊
+                    <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[var(--accent-text)]" />
+                    外推轨迹
                   </span>
                 </div>
               ) : null}
             </div>
 
-            <p className="pointer-events-none absolute bottom-3 right-3 z-[700] rounded-full bg-background/65 px-2.5 py-1 text-[10px] text-muted-foreground backdrop-blur">
+            <p className="glass-map-hud pointer-events-none absolute bottom-2.5 right-3 z-[700] rounded-full px-2 py-0.5 text-[10px] text-muted-foreground">
               © 高德地图 · 雷达 RainViewer
             </p>
 
             {status === 'loading' && frames.length === 0 ? (
-              <div className="absolute inset-0 z-[900] flex items-center justify-center bg-background/70 px-5 backdrop-blur-[2px]">
-                <div className="flex flex-col items-center gap-3 text-center">
-                  <LoaderCircle className="size-7 animate-spin text-primary" />
-                  <div>
-                    <p className="text-sm font-medium">正在获取雷达实况并分析雨团…</p>
-                    <p className="mt-1 text-xs text-muted-foreground">先解析当前实况帧，再补齐过去 2 小时与未来外推</p>
-                  </div>
-                </div>
+              <div className="glass-map-hud pointer-events-none absolute bottom-14 left-1/2 z-[750] flex -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-2 text-[12px] font-medium text-foreground sm:bottom-4 sm:text-[13px]">
+                <LoaderCircle className="size-3.5 shrink-0 text-accent-text motion-safe:animate-spin" />
+                <span className="whitespace-nowrap">正在获取雷达实况并分析雨团…</span>
               </div>
             ) : null}
 
             {status === 'error' && frames.length === 0 ? (
-              <div className="absolute inset-0 z-[900] flex items-center justify-center bg-background/80 px-5 backdrop-blur-sm">
-                <div className="max-w-sm rounded-[24px] border border-border bg-card px-5 py-6 text-center shadow-xl">
-                  <CloudRain className="mx-auto size-7 text-destructive" strokeWidth={1.7} />
-                  <h2 className="mt-3 text-base font-semibold">暂时取不到降水雷达</h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{error ?? '请稍后重试'}</p>
-                  <button
-                    type="button"
-                    onClick={retry}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-                  >
+              <div className="pointer-events-none absolute inset-0 z-[850] flex items-center justify-center px-5 pt-12">
+                <div className="sky-card pointer-events-auto max-w-xs px-5 py-5 text-center sm:max-w-sm sm:px-6 sm:py-7">
+                  <CloudRain className="mx-auto size-7 text-destructive" strokeWidth={1.8} />
+                  <h2 className="mt-3 text-[18px] font-semibold text-foreground">暂时取不到降水雷达</h2>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{error ?? '请稍后重试'}</p>
+                  <Button type="button" onClick={retry} className="mt-5 rounded-full px-5">
                     <RefreshCw className="size-3.5" />
                     重新加载
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
-            <span className="shrink-0">估测雨强 mm/h</span>
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto overscroll-x-contain rounded-[14px] border border-card-border bg-card px-3 py-2 text-[11px] text-muted-foreground sm:hidden">
+            <span className="shrink-0">雨强 mm/h</span>
             {LEGEND_LABELS.map((label, index) => (
-              <span key={label} className="flex shrink-0 items-center gap-1 text-foreground/80">
+              <span key={label} className="flex shrink-0 items-center gap-1 font-medium text-foreground tabular-nums">
                 <span
-                  className="size-2 rounded-full"
+                  className="size-2.5 rounded-full"
                   style={{ backgroundColor: palette[index + 1] ?? palette[1] }}
                 />
                 {label}
@@ -621,18 +630,14 @@ export default function CloudMapPage() {
           </div>
 
           {localMode && locate.analysis ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 overscroll-x-contain rounded-2xl border border-border/70 bg-card/60 px-3 py-2 text-[10px] text-muted-foreground sm:hidden">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] border border-card-border bg-card px-3 py-2 text-[11px] text-foreground sm:hidden">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 rounded-full bg-primary" />
+                <span className="inline-block h-0.5 w-4 rounded-full bg-[var(--accent-fill)]" />
                 实况轨迹
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0 w-4 border-t-2 border-dashed border-chart-2" />
-                外推轨迹 · 非实况
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block size-2 rounded-sm bg-chart-3/35" />
-                不确定走廊
+                <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[var(--accent-text)]" />
+                外推轨迹
               </span>
             </div>
           ) : null}
@@ -647,7 +652,7 @@ export default function CloudMapPage() {
               onStep={stepFrame}
             />
           ) : (
-            <div className="rounded-2xl border border-border/75 bg-card/70 px-4 py-5 text-center text-xs text-muted-foreground">
+            <div className="sky-card px-4 py-5 text-center text-[13px] text-muted-foreground">
               {status === 'error' ? '时间轴将在重新加载后出现' : '正在准备降水云团时间轴…'}
             </div>
           )}
@@ -677,7 +682,7 @@ export default function CloudMapPage() {
             frame={frame}
             cells={visibleCells}
             selectedCellId={selectedCell?.id ?? selectedCellId}
-            colorBlind={settings.colorBlind}
+            colorBlind={effectiveSettings.colorBlind}
             analyzing={analyzing}
             timelineStatus={status}
             timelineError={error}
@@ -688,8 +693,8 @@ export default function CloudMapPage() {
         </div>
       </div>
 
-      <div className="text-[11px] leading-relaxed text-muted-foreground">
-        底图为高德公开栅格瓦片（WGS84 → GCJ-02 对齐），降水回波为 RainViewer 演示回退；雨团面积、跨度和雨强由雷达像素分类估测。一键追雨仅在你点击时读取一次位置并只保存在本页内存；过去轨迹来自实况帧匹配，未来 60 分钟为本地连续外推估计，不代表官方预报。
+      <div className="rounded-[16px] bg-[var(--fill-1)] px-4 py-3 text-[12px] leading-relaxed text-muted-foreground">
+        底图为高德公开栅格瓦片（WGS84 → GCJ-02 对齐），降水回波来自 RainViewer；雨团面积、跨度与雨强由雷达像素分类估测。一键追雨仅在你点击时读取一次位置并只保存在本页内存；过去轨迹来自实况帧匹配，未来 60 分钟为本地连续外推估计，不代表官方预报。
       </div>
 
       <DataSourceFooter />
@@ -697,9 +702,10 @@ export default function CloudMapPage() {
       <CloudSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        settings={settings}
+        settings={effectiveSettings}
         onChange={updateSettings}
+        onReset={() => updateSettings({ ...DEFAULT_CLOUD_SETTINGS })}
       />
-    </main>
+    </div>
   );
 }

@@ -65,23 +65,23 @@ export default function ConsensusCard() {
   };
 
   return (
-    <section className="relative min-w-0 overflow-hidden rounded-[24px] border border-border bg-card p-5 sm:p-6">
+    <section className="relative min-w-0 overflow-hidden sky-card p-5 sm:p-6">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-28 size-72 rounded-full bg-primary/[0.055] blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-28 size-72 rounded-full bg-[color-mix(in_srgb,var(--accent-fill)_10%,var(--card))] blur-3xl"
       />
       <div className="relative">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="flex items-center gap-2 font-display text-[11px] font-semibold tracking-[0.22em] text-primary">
+            <p className="flex items-center gap-2 font-display text-[11px] font-semibold tracking-normal text-accent-text">
               <Sparkles className="size-3.5" strokeWidth={1.9} />
-              AI BRIEFING · 多源会商
+              多源共识摘要
             </p>
             <h2 className="mt-2 text-lg font-semibold leading-snug sm:text-[21px]">{aiBrief.headline}</h2>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             <span
-              className="rounded-full border border-primary/25 bg-primary/8 px-2.5 py-1 text-[10px] font-medium text-primary"
+              className="rounded-full border border-primary/25 bg-[color-mix(in_srgb,var(--accent-fill)_10%,var(--card))] px-2.5 py-1 text-[10px] font-medium text-accent-text"
               title="当前为本地模板会商，未配置 LLM Key；只读本周期结构化快照，不改数字、不造预警"
             >
               自动摘要 · 规则引擎
@@ -100,7 +100,7 @@ export default function ConsensusCard() {
             </span>
           </div>
         ) : modelRisk ? (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-border/80 bg-secondary/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-border/80 bg-[var(--fill-1)] px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-chart-2" />
             <span>{modelRisk}</span>
           </div>
@@ -115,11 +115,11 @@ export default function ConsensusCard() {
                   key={item.id}
                   className={cn(
                     'flex min-w-[104px] flex-1 items-center justify-between gap-2 rounded-xl border px-3 py-2',
-                    isCore ? 'border-border/85 bg-secondary/35' : 'border-dashed border-border/75 bg-transparent',
+                    isCore ? 'border-border/85 bg-[var(--fill-1)]' : 'border-dashed border-border/75 bg-transparent',
                   )}
                   title={item.label}
                 >
-                  <span className="text-[11px] font-medium tracking-wide text-muted-foreground">{item.shortName}</span>
+                  <span className="text-[11px] font-medium tracking-normal text-muted-foreground">{item.shortName}</span>
                   <span className="tabular-nums font-display text-lg font-semibold leading-none">
                     {item.temp === null ? '—' : `${roundTemperature(item.temp)}°`}
                   </span>
@@ -132,35 +132,35 @@ export default function ConsensusCard() {
             </span>
           )}
           {modelSummary.length > 0 ? (
-            <p className="w-full text-[10px] leading-relaxed text-muted-foreground/85">
+            <p className="w-full text-[10px] leading-relaxed text-muted-foreground">
               当前时段模式气温：{primarySource === 'qweather' ? '和风天气实况 + Open-Meteo 时序基线' : 'Open-Meteo 兼容模式'}；AIFS 仅作 AI 模式对照，不计入共识。
             </p>
           ) : null}
         </div>
 
-        <div className="mt-4 grid gap-4 border-t border-border/65 pt-4 md:grid-cols-2 md:gap-6">
+        <div className="mt-4 grid gap-4 border-t border-[var(--separator)] pt-4 md:grid-cols-2 md:gap-6">
           <div>
-            <p className="flex items-center gap-1.5 font-display text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+            <p className="flex items-center gap-1.5 font-display text-[10px] font-semibold tracking-normal text-muted-foreground">
               <GitCompareArrows className="size-3.5" />
-              DIVERGENCE · 模式差异
+              模式差异
             </p>
             <p className="mt-2 text-sm leading-relaxed text-foreground/86">{aiBrief.divergence}</p>
           </div>
-          <div className="md:border-l md:border-border/60 md:pl-6">
-            <p className="flex items-center gap-1.5 font-display text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
+          <div className="md:border-l md:border-[var(--separator)] md:pl-6">
+            <p className="flex items-center gap-1.5 font-display text-[10px] font-semibold tracking-normal text-muted-foreground">
               <Compass className="size-3.5" />
-              ACTION · 出行建议
+              出行建议
             </p>
             <p className="mt-2 text-sm leading-relaxed text-foreground/86">{aiBrief.advice}</p>
           </div>
         </div>
 
-        <div className="mt-4 border-t border-border/65 pt-3">
+        <div className="mt-4 border-t border-[var(--separator)] pt-3">
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="flex w-full items-center justify-between gap-3 rounded-lg py-1 text-left text-xs font-medium text-foreground/85 transition-colors hover:text-primary"
+            className="flex w-full items-center justify-between gap-3 rounded-lg py-1 text-left text-xs font-medium text-foreground transition-colors hover:text-accent-text"
           >
             <span>
               {expanded ? '收起逐小时比对' : `展开未来 7 小时多模式比对（${coreCount} 个独立模式 + AIFS）`}
@@ -175,7 +175,7 @@ export default function ConsensusCard() {
             <div className="mt-2 overflow-x-auto rounded-xl border border-border/70">
               <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
-                  <tr className="bg-secondary/40 text-[10px] font-medium tracking-wide text-muted-foreground">
+                  <tr className="bg-[var(--fill-1)] text-[10px] font-medium tracking-normal text-muted-foreground">
                     <th className="px-3 py-2.5 font-medium">时间</th>
                     <th className="px-3 py-2.5 font-medium">主预报</th>
                     <th className="px-3 py-2.5 font-medium">独立共识</th>
@@ -197,19 +197,19 @@ export default function ConsensusCard() {
                       return value === null || value === undefined ? '—' : `${roundTemperature(value)}°`;
                     };
                     return (
-                      <tr key={hour.epoch} className="border-t border-border/55">
-                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-foreground/85">
+                      <tr key={hour.epoch} className="border-t border-[var(--separator)]">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-foreground">
                           {hour.dayLabel} {hour.hourLabel}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-display text-base font-semibold text-primary">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-display text-base font-semibold text-accent-text">
                           {roundTemperature(primaryValue)}°
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 font-display text-base text-foreground">
                           {consensusValue === null ? '—' : `${roundTemperature(consensusValue)}°`}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground/80">{cell('ecmwf')}</td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground/80">{cell('gfs')}</td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground/80">{cell('icon')}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground">{cell('ecmwf')}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground">{cell('gfs')}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-foreground">{cell('icon')}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">
                           {consensusPoint?.tempSpread === null || consensusPoint?.tempSpread === undefined
                             ? '—'
@@ -224,9 +224,9 @@ export default function ConsensusCard() {
           ) : null}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border/55 pt-3 text-[10px] leading-relaxed text-muted-foreground">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--separator)] pt-3 text-[10px] leading-relaxed text-muted-foreground">
           <span>摘要只读本周期结构化快照，不改数字、不造预警；模式分歧不等同于官方预报结论。</span>
-          <Link to="/forecast" className="inline-flex shrink-0 items-center gap-0.5 text-primary hover:text-foreground">
+          <Link to="/forecast" className="inline-flex shrink-0 items-center gap-0.5 text-accent-text hover:text-foreground">
             分时与模型视图
             <ArrowUpRight className="size-3" />
           </Link>

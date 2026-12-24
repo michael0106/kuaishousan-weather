@@ -565,7 +565,7 @@ export function applyMotionAndExtrapolation(frames: IRainFrame[]): IRainFrame[] 
     }
   }
 
-  const latestObserved = [...observed].reverse().find((frame) => frame.index === RADAR_PAST_SLOTS - 1);
+  const latestObserved = observed.findLast((frame) => frame.index === RADAR_PAST_SLOTS - 1);
   if (!latestObserved) return next;
   const latestCells = latestObserved.cells;
   const fallbackMotion = majorityMotion(latestCells);
@@ -787,7 +787,7 @@ export function matchTrack(
   frames: IFrameBands[],
   currentBand: IRainBand,
 ): { points: ITrackPoint[]; broken: boolean } {
-  const sorted = [...frames].sort((a, b) => a.time - b.time);
+  const sorted = frames.toSorted((a, b) => a.time - b.time);
   if (sorted.length === 0) return { points: [], broken: false };
   const latestIndex = sorted.length - 1;
   const latest = sorted[latestIndex];
@@ -870,7 +870,7 @@ export function matchTrack(
 /** Exponential-weighted least-squares motion fit (half-life 20 minutes, latest 60 minutes). */
 export function fitMotion(track: ITrackPoint[]): IMotionFit | null {
   if (track.length === 0) return null;
-  const sorted = [...track].sort((a, b) => a.time - b.time);
+  const sorted = track.toSorted((a, b) => a.time - b.time);
   const latest = sorted[sorted.length - 1];
   const reference = latest.centroid;
   const cosLat = Math.max(0.05, Math.cos((reference[0] * Math.PI) / 180));
@@ -1030,7 +1030,7 @@ export function buildUncertaintyCorridor(states: ISimulatedBand[], fit: IMotionF
     corridor.push({
       minute: state.minute,
       radiusKm,
-      polygon: [...left, ...right.slice().reverse()],
+      polygon: [...left, ...right.toReversed()],
     });
   }
   return corridor;
@@ -1077,7 +1077,7 @@ export function interpolateTrackAtMinute(
   minute: number,
 ): { centroid: [number, number]; polygon: [number, number][]; time: number } | null {
   if (track.length === 0) return null;
-  const sorted = [...track].sort((a, b) => a.time - b.time);
+  const sorted = track.toSorted((a, b) => a.time - b.time);
   const latest = sorted[sorted.length - 1];
   const targetTime = latestTime + minute * 60000;
   let centroid: [number, number];

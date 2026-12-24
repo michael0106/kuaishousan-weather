@@ -1,3 +1,4 @@
+import { useTheme } from 'next-themes';
 import { useMemo } from 'react';
 import {
   Bar,
@@ -55,8 +56,8 @@ function HourlyTooltip({ active, payload, tempMode, showConsensus }: HourlyToolt
   if (!active || !point) return null;
   const meta = getWeatherMeta(point.weatherCode, point.isDay);
   return (
-    <div className="rounded-xl border border-border bg-popover/95 px-3.5 py-2.5 shadow-xl backdrop-blur">
-      <p className="font-display text-sm font-semibold tracking-wide text-foreground">
+    <div className="rounded-xl border border-border bg-popover px-3.5 py-2.5 shadow-xl backdrop-blur">
+      <p className="font-display text-sm font-semibold tracking-normal text-foreground">
         {point.dayLabel} {point.hourLabel} · {meta.label}
       </p>
       <div className="mt-2 space-y-1 text-xs">
@@ -106,6 +107,7 @@ export default function HourlyTrendChart({
   consensus,
   showConsensus = true,
 }: HourlyTrendChartProps) {
+  useTheme();
   const chartData = useMemo<IHourlyChartDatum[]>(() => {
     const consensusMap = new Map<number, IConsensusPoint>();
     for (const point of consensus) consensusMap.set(Math.round(point.epoch / 1000), point);

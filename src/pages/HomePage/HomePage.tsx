@@ -19,26 +19,26 @@ export default function HomePage() {
   if (!forecast) return null;
 
   return (
-    <main className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <ExtremeAlertBanner />
       <SkyHero />
       <ConsensusCard />
 
-      <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[1.16fr_0.94fr]">
+      <div className="grid min-w-0 items-stretch gap-4 sm:gap-5 lg:grid-cols-[1fr_1.12fr]">
         <PrecipNowcastCard />
         <HourlyStrip />
       </div>
 
-      <div className="contain-offscreen space-y-5">
+      <div className="contain-offscreen space-y-4 sm:space-y-5">
         <DetailsRow />
 
-        <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[0.94fr_1.16fr]">
+        <div className="grid min-w-0 items-stretch gap-4 sm:gap-5 lg:grid-cols-[0.92fr_1.18fr]">
           <RainCloudPreviewCard />
           <SevenDayCard />
         </div>
       </div>
 
       <DataSourceFooter />
-    </main>
+    </div>
   );
 }

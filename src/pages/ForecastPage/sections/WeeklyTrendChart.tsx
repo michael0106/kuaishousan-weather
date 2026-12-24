@@ -1,3 +1,4 @@
+import { useTheme } from 'next-themes';
 import { useMemo } from 'react';
 import {
   CartesianGrid,
@@ -40,8 +41,8 @@ function WeeklyTooltip({ active, payload }: WeeklyTooltipProps) {
   if (!active || !point) return null;
   const meta = getWeatherMeta(point.weatherCode, true);
   return (
-    <div className="rounded-xl border border-border bg-popover/95 px-3.5 py-2.5 shadow-xl backdrop-blur">
-      <p className="font-display text-sm font-semibold tracking-wide text-foreground">
+    <div className="rounded-xl border border-border bg-popover px-3.5 py-2.5 shadow-xl backdrop-blur">
+      <p className="font-display text-sm font-semibold tracking-normal text-foreground">
         {point.dayLabel} · {point.dateLabel} · {meta.label}
       </p>
       <div className="mt-2 space-y-1 text-xs">
@@ -51,7 +52,7 @@ function WeeklyTooltip({ active, payload }: WeeklyTooltipProps) {
         </p>
         <p className="flex items-center justify-between gap-6">
           <span className="text-muted-foreground">均温</span>
-          <span className="font-display text-sm font-semibold text-primary">{roundTemperature(point.avg)}°</span>
+          <span className="font-display text-sm font-semibold text-accent-text">{roundTemperature(point.avg)}°</span>
         </p>
         <p className="flex items-center justify-between gap-6">
           <span className="text-muted-foreground">最低</span>
@@ -69,6 +70,7 @@ function WeeklyTooltip({ active, payload }: WeeklyTooltipProps) {
 }
 
 export default function WeeklyTrendChart({ daily, tempMode }: WeeklyTrendChartProps) {
+  useTheme();
   const data = useMemo<IWeeklyDatum[]>(
     () =>
       daily.map((day) => ({

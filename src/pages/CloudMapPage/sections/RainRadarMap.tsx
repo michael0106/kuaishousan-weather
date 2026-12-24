@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Circle, CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { LatLngBoundsExpression, LeafletMouseEvent, Map as LeafletMap } from 'leaflet';
-import { CHART_COLORS, RAIN_COLORS, RAIN_COLORS_COLORBLIND } from '@/lib/chart-colors';
+import { RAIN_COLORS, RAIN_COLORS_COLORBLIND, useChartPalette } from '@/lib/chart-colors';
 import { destinationPoint, gcjPolygonToGcj, wgs84ToGcj02 } from '@/lib/geo';
 import {
   interpolateFutureAtMinute,
@@ -22,11 +22,8 @@ const AMAP_TILE_URL =
   'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
 
 // Leaflet SVG/Canvas path options require concrete color strings; mirror theme tokens via chart-colors.ts.
-const PAST_TRACK_COLOR = CHART_COLORS.primary;
-const FUTURE_TRACK_COLOR = CHART_COLORS.chart2;
 const PAST_TRACK_COLORBLIND = RAIN_COLORS_COLORBLIND[1];
 const FUTURE_TRACK_COLORBLIND = RAIN_COLORS_COLORBLIND[5];
-const CORRIDOR_COLOR = CHART_COLORS.chart3;
 
 interface RainRadarMapProps {
   location: ILocation;
@@ -225,9 +222,10 @@ export default function RainRadarMap({
   const showRadarTiles = Boolean(settings.showRadar && frame && frame.kind === 'observed' && frame.radarPath && meta);
   const radarKey = frame ? `radar-${frame.index}-${frame.radarPath ?? 'none'}-${meta?.host ?? ''}` : 'radar-none';
 
-  const pastColor = settings.colorBlind ? PAST_TRACK_COLORBLIND : PAST_TRACK_COLOR;
-  const futureColor = settings.colorBlind ? FUTURE_TRACK_COLORBLIND : FUTURE_TRACK_COLOR;
-  const nearestColor = settings.colorBlind ? RAIN_COLORS_COLORBLIND[5] : CHART_COLORS.chart2;
+  const colors = useChartPalette();
+  const pastColor = settings.colorBlind ? PAST_TRACK_COLORBLIND : colors.primary;
+  const futureColor = settings.colorBlind ? FUTURE_TRACK_COLORBLIND : colors.chart2;
+  const nearestColor = settings.colorBlind ? RAIN_COLORS_COLORBLIND[5] : colors.chart2;
 
   const band = analysis?.band ?? null;
   const bandGcj = useMemo(
@@ -315,14 +313,14 @@ export default function RainRadarMap({
           <CircleMarker
             center={locationGcj}
             radius={13}
-            pathOptions={{ color: CHART_COLORS.primary, fillOpacity: 0, weight: 1, opacity: 0.32 }}
+            pathOptions={{ color: colors.primary, fillOpacity: 0, weight: 1, opacity: 0.32 }}
           />
           <CircleMarker
             center={locationGcj}
             radius={5}
             pathOptions={{
-              color: CHART_COLORS.primary,
-              fillColor: CHART_COLORS.primary,
+              color: colors.primary,
+              fillColor: colors.primary,
               fillOpacity: 1,
               weight: 2,
             }}
@@ -344,10 +342,10 @@ export default function RainRadarMap({
               radius={Math.max(30, user.accuracyM)}
               interactive={false}
               pathOptions={{
-                color: CHART_COLORS.primary,
+                color: colors.primary,
                 weight: 1,
                 opacity: 0.36,
-                fillColor: CHART_COLORS.primary,
+                fillColor: colors.primary,
                 fillOpacity: 0.06,
                 dashArray: '2 5',
               }}
@@ -360,7 +358,7 @@ export default function RainRadarMap({
               radius={km * 1000}
               interactive={false}
               pathOptions={{
-                color: CHART_COLORS.primary,
+                color: colors.primary,
                 weight: 1,
                 opacity: km === 5 ? 0.28 : 0.19,
                 fillOpacity: 0,
@@ -380,7 +378,7 @@ export default function RainRadarMap({
             interactive={false}
             className="my-location-pulse"
             pathOptions={{
-              color: CHART_COLORS.primary,
+              color: colors.primary,
               fillOpacity: 0,
               weight: 1.5,
               opacity: 0.55,
@@ -390,8 +388,8 @@ export default function RainRadarMap({
             center={userGcj}
             radius={6}
             pathOptions={{
-              color: CHART_COLORS.foreground,
-              fillColor: CHART_COLORS.primary,
+              color: colors.foreground,
+              fillColor: colors.primary,
               fillOpacity: 1,
               weight: 2.2,
             }}
@@ -445,10 +443,10 @@ export default function RainRadarMap({
               positions={corridorPolygon}
               interactive={false}
               pathOptions={{
-                color: CORRIDOR_COLOR,
+                color: colors.chart3,
                 weight: 1.2,
                 opacity: 0.5,
-                fillColor: CORRIDOR_COLOR,
+                fillColor: colors.chart3,
                 fillOpacity: 0.09,
                 dashArray: settings.colorBlind ? '1 5' : '4 8',
               }}
@@ -477,7 +475,7 @@ export default function RainRadarMap({
                     radius={label ? 4.2 : 3.2}
                     interactive={false}
                     pathOptions={{
-                      color: CHART_COLORS.background,
+                      color: colors.background,
                       fillColor: pastColor,
                       fillOpacity: 1,
                       weight: 1.5,
@@ -588,7 +586,7 @@ export default function RainRadarMap({
                 interactive={false}
                 className="trajectory-marker"
                 pathOptions={{
-                  color: CHART_COLORS.foreground,
+                  color: colors.foreground,
                   fillColor: playbackState.future ? futureColor : pastColor,
                   fillOpacity: 1,
                   weight: 2.2,

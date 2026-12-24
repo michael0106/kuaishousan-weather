@@ -1,196 +1,233 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { useWeather } from '@/context/weather-context';
-import { cn } from '@/lib/utils';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, CloudRain, Crosshair, Droplets, Gauge, Radar } from 'lucide-react';
 import PrecipDetailChart from '@/pages/ForecastPage/sections/PrecipDetailChart';
+import { Button } from '@/components/ui/button';
+import { useWeather } from '@/context/weather-context';
+import { formatLocalClock } from '@/lib/cycle';
+import { getPrecipitationLevel } from '@/lib/weather';
+
+const RAIN_LEVEL_NAMES = ['无降水', '小雨', '中雨', '大雨', '暴雨'] as const;
+import { cn } from '@/lib/utils';
 
 const MILESTONES = [
-  { index: 0, label: '现在' },
-  { index: 6, label: '+30 分' },
-  { index: 12, label: '+60 分' },
-  { index: 18, label: '+90 分' },
-  { index: 24, label: '+120 分' },
-];
+  { minute: 0, label: '现在' },
+  { minute: 20, label: '+20 分' },
+  { minute: 40, label: '+40 分' },
+  { minute: 60, label: '+60 分' },
+  { minute: 90, label: '+90 分' },
+  { minute: 120, label: '+120 分' },
+] as const;
 
 export default function PrecipDetailPanel() {
-  const { nowcast, primarySource } = useWeather();
-  const [minuteOffset, setMinuteOffset] = useState(0);
-  if (!nowcast) return null;
+  const { nowcast, cycle, snapshot } = useWeather();
+  const [activeMinutesFromNow, setActiveMinutesFromNow] = useState(0);
+  const baseEpoch = nowcast?.points[0]?.epoch ?? 0;
+  const maxMinute = 120;
+  const clampedMinute = Math.max(0, Math.min(maxMinute, activeMinutesFromNow));
+  const viewEpochMs = baseEpoch + clampedMinute * 60_000;
 
-  const points = nowcast.points;
-  const maxMinute = Math.min(120, ((points.length - 1) * 5) || 120);
-  const clampedMinute = Math.min(maxMinute, Math.max(0, minuteOffset));
-  const pointIndex = Math.min(points.length - 1, Math.round(clampedMinute / 5));
-  const activePoint = points[pointIndex] ?? points[0];
+  const point = useMemo(() => {
+    if (!nowcast || nowcast.points.length === 0) return null;
+    return nowcast.points.reduce((best, item) => {
+      const bestDiff = Math.abs(item.epoch - viewEpochMs);
+      const itemDiff = Math.abs(item.epoch - viewEpochMs);
+      return bestDiff <= itemDiff ? best : item;
+    }, nowcast.points[0]);
+  }, [nowcast, viewEpochMs]);
 
-  const milestonePoints = MILESTONES.map((item) => ({
-    ...item,
-    minute: item.index * 5,
-    point: points[item.index],
-  }));
+  if (!nowcast || !point) return null;
+
+  const level = getPrecipitationLevel(point.precipitation);
+  const levelLabel = nowcast.isSnow && level > 0 ? '降雪' : RAIN_LEVEL_NAMES[level];
+  const unit = 'mm/h';
+  const progressPct = (clampedMinute / maxMinute) * 100;
+
+  const selectMinute = (minute: number) => {
+    const next = Math.max(0, Math.min(maxMinute, Math.round(minute / 5) * 5));
+    setActiveMinutesFromNow(next);
+  };
 
   return (
-    <section className="rounded-[26px] border border-border bg-card p-5 sm:p-6 lg:p-7">
+    <section className="sky-card min-w-0 p-5 sm:p-6 lg:p-7" aria-label="120 分钟精细降水预报">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-primary">
-            HIGH-RES NOWCAST · 120 MIN
-          </p>
-          <h2 className="mt-1.5 text-xl font-semibold leading-snug sm:text-2xl">{nowcast.headline}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{nowcast.detail}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="h-[2px] w-5 rounded-full bg-chart-1" />
-            降水强度 mm/h
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-5 border-t-2 border-dashed border-chart-2" />
-            降水概率 %
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="rounded-2xl bg-secondary/55 px-3 py-3.5 sm:px-4">
-          <p className="text-[11px] text-muted-foreground">两小时累计</p>
-          <p className="mt-1.5 font-display text-[28px] font-semibold leading-none sm:text-[34px]">
-            {nowcast.totalMm.toFixed(1)}
-            <span className="ml-1 text-xs font-medium text-muted-foreground">mm</span>
-          </p>
-        </div>
-        <div className="rounded-2xl bg-secondary/55 px-3 py-3.5 sm:px-4">
-          <p className="text-[11px] text-muted-foreground">峰值强度</p>
-          <p className="mt-1.5 font-display text-[28px] font-semibold leading-none sm:text-[34px]">
-            {nowcast.peakIntensity.toFixed(1)}
-            <span className="ml-1 text-xs font-medium text-muted-foreground">mm/h</span>
-          </p>
-        </div>
-        <div className="rounded-2xl bg-secondary/55 px-3 py-3.5 sm:px-4">
-          <p className="text-[11px] text-muted-foreground">最高概率</p>
-          <p className="mt-1.5 font-display text-[28px] font-semibold leading-none sm:text-[34px]">
-            {nowcast.maxProbability}
-            <span className="ml-0.5 text-xs font-medium text-muted-foreground">%</span>
-          </p>
-        </div>
-      </div>
-
-      {activePoint ? (
-        <div className="mt-5 rounded-[22px] border border-border/70 bg-background/35 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] text-muted-foreground">正在查看时刻 · 按 5 分钟步进</p>
-              <p className="mt-1 flex items-baseline gap-2.5">
-                <span className="font-display text-2xl font-semibold tracking-wide text-foreground">
-                  {activePoint.label}
-                </span>
-                <span className="rounded-full bg-primary/12 px-2 py-0.5 text-xs font-medium text-primary">
-                  {clampedMinute === 0 ? '现在' : `未来 +${clampedMinute} 分钟`}
-                </span>
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-right">
-              <div>
-                <p className="text-[10px] text-muted-foreground">降水强度</p>
-                <p className="font-display text-xl font-semibold text-primary">{activePoint.precipitation.toFixed(2)} mm/h</p>
-              </div>
-              <div>
-                <p className="text-[10px] text-muted-foreground">概率 / 气温</p>
-                <p className="font-display text-xl font-semibold text-foreground">
-                  {activePoint.probability}%{' '}
-                  <span className="text-sm font-normal text-muted-foreground">· {activePoint.temperature.toFixed(1)}°</span>
-                </p>
-              </div>
-            </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[12px] font-semibold text-muted-foreground">
+            <CloudRain className="size-3.5" strokeWidth={2} />
+            5 分钟精细降水插值
           </div>
+          <h2 className="mt-2 text-[22px] font-semibold leading-snug tracking-[-0.02em] text-foreground sm:text-[26px]">
+            {nowcast.headline}
+          </h2>
+          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
+            {nowcast.detail}
+          </p>
+        </div>
 
-          <div className="mt-4 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMinuteOffset(Math.max(0, clampedMinute - 5))}
-              disabled={clampedMinute <= 0}
-              aria-label="后退 5 分钟"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-3 text-xs font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft className="size-4" />
-              5 分钟
-            </button>
+        <Link
+          to="/cloudmap"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--accent-fill)_12%,var(--card))] px-4 text-[14px] font-medium text-accent-text transition-all hover:bg-[color-mix(in_srgb,var(--accent-fill)_20%,var(--card))] active:scale-[0.97]"
+        >
+          <Radar className="size-4" strokeWidth={2} />
+          打开降水云图
+        </Link>
+      </div>
+
+      {/* Moment readout card */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[18px] bg-[var(--fill-1)] px-4 py-4 sm:px-5">
+        <div className="flex items-center gap-3.5">
+          <span className="flex size-11 items-center justify-center rounded-full bg-[var(--accent-fill)] text-white shadow-sm">
+            <Crosshair className="size-5" strokeWidth={2} />
+          </span>
+          <div>
+            <p className="text-[12px] font-medium text-muted-foreground">正在查看时刻</p>
+            <p className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-foreground tabular-nums sm:text-[32px]">
+              {formatLocalClock(viewEpochMs)}
+              <span className="ml-2.5 align-middle text-[14px] font-medium text-accent-text">
+                {clampedMinute === 0 ? '当前时刻' : `未来 +${clampedMinute} 分钟`}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-[13px]">
+          <div>
+            <p className="text-[12px] text-muted-foreground">{nowcast.isSnow ? '降雪' : '降雨'}强度</p>
+            <p className="mt-0.5 text-[20px] font-semibold text-foreground tabular-nums">
+              {point.precipitation.toFixed(2)}
+              <span className="ml-1 text-[12px] font-normal text-muted-foreground">{unit}</span>
+            </p>
+          </div>
+          <div className="border-l border-[var(--separator)] pl-5">
+            <p className="text-[12px] text-muted-foreground">雨势等级</p>
+            <p className="mt-0.5 text-[16px] font-semibold text-accent-text">{levelLabel}</p>
+          </div>
+          <div className="border-l border-[var(--separator)] pl-5">
+            <p className="text-[12px] text-muted-foreground">降水概率</p>
+            <p className="mt-0.5 text-[20px] font-semibold text-foreground tabular-nums">
+              {Math.round(point.probability)}%
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Apple-like timeline scrubber with 5-minute keyboard stepping */}
+      <div className="mt-6">
+        <div className="flex items-center justify-between text-[12px] font-medium text-muted-foreground">
+          <span>拖动时间轴逐帧查看（5 分钟步进）</span>
+          <span className="tabular-nums">{clampedMinute} / 120 分钟</span>
+        </div>
+
+        <div className="mt-2 flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            aria-label="后退 5 分钟"
+            disabled={clampedMinute === 0}
+            onClick={() => selectMinute(clampedMinute - 5)}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--fill-2)] text-foreground transition-all hover:bg-[var(--fill)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="size-5" strokeWidth={2} />
+          </button>
+
+          <div className="relative min-w-0 flex-1">
             <input
               type="range"
               min={0}
               max={maxMinute}
               step={5}
               value={clampedMinute}
-              onChange={(event) => setMinuteOffset(Number(event.target.value))}
               aria-label="按 5 分钟调整查看时刻"
-              aria-valuetext={`${activePoint.label}，${clampedMinute === 0 ? '现在' : `未来 ${clampedMinute} 分钟`}`}
-              className="min-h-11 w-full accent-primary"
+              aria-valuetext={`未来 ${clampedMinute} 分钟，${formatLocalClock(viewEpochMs)}，强度 ${point.precipitation.toFixed(2)} ${unit}`}
+              onChange={(event) => selectMinute(Number(event.target.value))}
+              style={{ '--range-pct': `${progressPct}%` } as CSSProperties}
+              className="rain-timeline-range block w-full"
             />
-            <button
-              type="button"
-              onClick={() => setMinuteOffset(Math.min(maxMinute, clampedMinute + 5))}
-              disabled={clampedMinute >= maxMinute}
-              aria-label="前进 5 分钟"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-3 text-xs font-medium transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              5 分钟
-              <ChevronRight className="size-4" />
-            </button>
+            <div aria-hidden="true" className="pointer-events-none mt-0.5 flex justify-between text-[10px] text-muted-foreground tabular-nums">
+              <span>0</span>
+              <span>30</span>
+              <span>60</span>
+              <span>90</span>
+              <span>120 分</span>
+            </div>
           </div>
-        </div>
-      ) : null}
 
-      <div className="mt-5 rounded-[22px] border border-border/70 bg-background/35 p-3 sm:p-5">
-        <PrecipDetailChart points={points} activeMinutesFromNow={activePoint ? clampedMinute : null} />
-
-        <div className="mt-5 border-t border-border/60 pt-4">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-foreground/85">关键节点（点击跳转）</span>
-            <span className="text-[11px] text-muted-foreground">未来 120 分钟 · 每 5 分钟一个点</span>
-          </div>
-          <div className="mt-3 grid grid-cols-5 gap-1.5 rounded-2xl bg-secondary/45 p-1.5 sm:gap-2">
-            {milestonePoints.map(({ index, minute, label, point }) =>
-              point ? (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => setMinuteOffset(minute)}
-                  aria-pressed={clampedMinute === minute}
-                  className={cn(
-                    'min-w-0 rounded-xl px-1.5 py-2.5 text-center transition-colors sm:px-3 sm:text-left',
-                    clampedMinute === minute
-                      ? 'bg-primary/14 text-foreground ring-1 ring-primary/45'
-                      : 'hover:bg-secondary/80',
-                  )}
-                >
-                  <p className={cn('text-[10px] sm:text-[11px]', clampedMinute === minute ? 'font-medium text-primary' : 'text-muted-foreground')}>
-                    {label}
-                  </p>
-                  <p className="mt-0.5 font-display text-sm font-medium tracking-wide text-foreground/85">
-                    {point.label}
-                  </p>
-                  <p className="mt-1.5 font-display text-lg font-semibold leading-none sm:text-[22px]">
-                    {point.precipitation.toFixed(1)}
-                    <span className="ml-0.5 text-[10px] font-medium text-muted-foreground">mm/h</span>
-                  </p>
-                  <p className="mt-1 text-[10px] text-muted-foreground">概率 {point.probability}%</p>
-                </button>
-              ) : null,
-            )}
-          </div>
+          <button
+            type="button"
+            aria-label="前进 5 分钟"
+            disabled={clampedMinute === maxMinute}
+            onClick={() => selectMinute(clampedMinute + 5)}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--fill-2)] text-foreground transition-all hover:bg-[var(--fill)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronRight className="size-5" strokeWidth={2} />
+          </button>
         </div>
       </div>
 
-      <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
-        <Info className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.8} />
-        <span>
-          降水强度表示该时刻的小时降水率（mm/h）。曲线把 15 分钟降水模型数据线性插值到 5 分钟显示；
-          {primarySource === 'qweather'
-            ? '当前已接入和风天气实况 / 官方预警，分钟级降水曲线使用 Open-Meteo 兼容基线。'
-            : '当前未配置和风天气 Key，使用 Open-Meteo 兼容模式。'}
-          高精度短临预报受局地对流影响，请结合官方气象预警使用。
-        </span>
-      </p>
+      {/* Milestone segmented pills */}
+      <div
+        role="group"
+        aria-label="关键时刻"
+        className="mt-5 grid grid-cols-3 gap-0.5 rounded-[13px] bg-[var(--segment-track)] p-1 sm:grid-cols-6"
+      >
+        {MILESTONES.map((item) => {
+          const isSelected = Math.abs(clampedMinute - item.minute) <= 5 && (item.minute === 0 ? clampedMinute === 0 : clampedMinute >= item.minute);
+          const isExact = clampedMinute === item.minute;
+          return (
+            <button
+              key={item.minute}
+              type="button"
+              aria-pressed={isExact}
+              onClick={() => selectMinute(item.minute)}
+              className={cn(
+                'apple-segment py-2 text-[13px]',
+                isExact && 'bg-[var(--segment-selected)] text-foreground shadow-[var(--shadow-segment)]',
+                !isExact && isSelected && 'text-foreground',
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Chart */}
+      <div className="inset-tile mt-5 min-w-0 p-3 sm:p-4">
+        <PrecipDetailChart points={nowcast.points} activeMinutesFromNow={clampedMinute} />
+      </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-3">
+        <div className="inset-tile p-3.5">
+          <p className="flex items-center gap-1 text-[12px] text-muted-foreground">
+            <Droplets className="size-3.5 text-accent-text" /> 累计水量
+          </p>
+          <p className="mt-1.5 text-[22px] font-semibold text-foreground tabular-nums">
+            {nowcast.totalMm.toFixed(1)} <span className="text-[12px] font-normal text-muted-foreground">mm</span>
+          </p>
+        </div>
+        <div className="inset-tile p-3.5">
+          <p className="flex items-center gap-1 text-[12px] text-muted-foreground">
+            <Gauge className="size-3.5 text-accent-text" /> 峰值雨强
+          </p>
+          <p className="mt-1.5 text-[22px] font-semibold text-foreground tabular-nums">
+            {nowcast.peakIntensity.toFixed(1)} <span className="text-[12px] font-normal text-muted-foreground">mm/h</span>
+          </p>
+        </div>
+        <div className="inset-tile p-3.5">
+          <p className="text-[12px] text-muted-foreground">快照周期</p>
+          <p className="mt-1.5 text-[20px] font-semibold text-foreground tabular-nums sm:text-[22px]">
+            {formatLocalClock(snapshot?.generatedAt ?? cycle.cycleStart)}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+        <p>观测基线每 15 分钟更新一次；15 分钟预报基线按 5 分钟线性插值展示。</p>
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={() => selectMinute(0)} disabled={clampedMinute === 0}>
+            回到当前时刻
+          </Button>
+        </div>
+      </div>
     </section>
   );
 }

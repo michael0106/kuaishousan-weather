@@ -2,15 +2,20 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+// Apple Search / Text field: borderless translucent fill, >=16px font on mobile (prevents iOS zoom),
+// accent focus ring, high-contrast placeholder, >=44pt control height.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       type={type}
       data-slot="input"
       className={cn(
-        "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "enabled:hover:border-ring focus-visible:border-ring focus-visible:ring-ring/20 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+        "h-11 w-full min-w-0 rounded-[13px] border-0 bg-[var(--fill-2)] px-4 py-2 text-[16px] text-foreground shadow-none",
+        "placeholder:text-[var(--placeholder)] selection:bg-[var(--accent)]/20 selection:text-foreground",
+        "transition-[background-color,box-shadow] duration-200 ease-out outline-none",
+        "hover:bg-[var(--fill)] focus-visible:bg-[var(--card)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]",
+        "aria-invalid:outline-2 aria-invalid:outline-[var(--red-fill)]",
+        "disabled:cursor-not-allowed disabled:opacity-50 sm:text-[15px]",
         className
       )}
       {...props}

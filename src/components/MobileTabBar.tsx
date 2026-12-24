@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils';
 
 export default function MobileTabBar() {
   return (
-    <nav
-      aria-label="移动端主导航"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
-    >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-3 px-3">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:hidden">
+      <nav
+        aria-label="移动端主导航"
+        className="mobile-tab-bar pointer-events-auto grid w-full max-w-[340px] grid-cols-3 gap-1 rounded-[28px] p-1.5"
+      >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -18,28 +18,23 @@ export default function MobileTabBar() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  'relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-primary' : 'text-muted-foreground',
+                  'relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[22px] text-[11px] font-medium transition-colors duration-200',
+                  isActive
+                    ? 'bg-[var(--segment-selected)] text-foreground shadow-[var(--shadow-segment)]'
+                    : 'text-muted-foreground',
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  <span
-                    className={cn(
-                      'flex h-7 min-w-12 items-center justify-center rounded-full transition-colors',
-                      isActive && 'bg-primary/12',
-                    )}
-                  >
-                    <Icon className="size-[19px]" strokeWidth={isActive ? 2.1 : 1.8} />
-                  </span>
+                  <Icon className="size-[21px]" strokeWidth={isActive ? 2.1 : 1.75} />
                   <span>{item.label}</span>
                 </>
               )}
             </NavLink>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }

@@ -67,14 +67,14 @@ export default function SatellitePreviewCard() {
 
       <div className="relative z-10 flex items-start justify-between gap-3">
         <div>
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-primary">
+          <p className="font-display text-[11px] font-semibold tracking-normal text-accent-text">
             SATELLITE · LIVE
           </p>
           <h2 className="mt-1 text-lg font-semibold sm:text-xl">卫星云图实况</h2>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full border border-foreground/12 bg-background/45 px-2.5 py-1 text-[11px] font-medium backdrop-blur-md">
+        <span className="flex items-center gap-1.5 rounded-full border border-foreground/12 bg-[var(--fill-1)] px-2.5 py-1 text-[11px] font-medium backdrop-blur-md">
           <span className="relative flex size-1.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+            <span className="absolute inline-flex size-full motion-safe:animate-ping rounded-full bg-primary opacity-60" />
             <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
           </span>
           {preview ? '最新时次' : failed ? '实时查看' : '同步中'}
@@ -83,20 +83,20 @@ export default function SatellitePreviewCard() {
 
       <div className="relative z-10 mt-24">
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-foreground/75">
-          <span className="flex items-center gap-1.5 rounded-full bg-background/45 px-2.5 py-1 backdrop-blur-md">
-            <Radar className="size-3.5 text-primary" />
+          <span className="flex items-center gap-1.5 rounded-full bg-[var(--fill-1)] px-2.5 py-1 backdrop-blur-md">
+            <Radar className="size-3.5 text-accent-text" />
             风云静止卫星 · 红外通道
           </span>
-          <span className="rounded-full bg-background/45 px-2.5 py-1 font-display tracking-wide backdrop-blur-md">
+          <span className="rounded-full bg-[var(--fill-1)] px-2.5 py-1 font-display tracking-normal backdrop-blur-md">
             {preview ? `北京时间 ${preview.label}` : failed ? '点击进入实时云图' : '正在获取最新时次…'}
           </span>
         </div>
         <div className="mt-4 flex items-end justify-between gap-3">
-          <p className="max-w-[250px] text-sm leading-relaxed text-foreground/80">
+          <p className="max-w-[250px] text-sm leading-relaxed text-foreground">
             逐小时查看云系移动，掌握大范围晴雨系统的位置与变化。
           </p>
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
-            {failed ? <Radar className="size-5" /> : preview ? <ArrowUpRight className="size-5" /> : <LoaderCircle className="size-5 animate-spin" />}
+            {failed ? <Radar className="size-5" /> : preview ? <ArrowUpRight className="size-5" /> : <LoaderCircle className="size-5 motion-safe:animate-spin" />}
           </span>
         </div>
       </div>

@@ -20,7 +20,7 @@ export default function WeeklyForecastPanel() {
     <section className="min-w-0 rounded-[26px] border border-border bg-card p-5 sm:p-6 lg:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-muted-foreground">
+          <p className="font-display text-[11px] font-semibold tracking-normal text-muted-foreground">
             WEEKLY OUTLOOK
           </p>
           <h2 className="mt-1.5 text-xl font-semibold sm:text-2xl">未来 7 天趋势</h2>
@@ -45,28 +45,28 @@ export default function WeeklyForecastPanel() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
+        <div className="rounded-2xl bg-[var(--fill-1)] px-3.5 py-3">
           <p className="text-[11px] text-muted-foreground">本周最高</p>
           <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
             {roundTemperature(weekMax)}°
             <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">{hottest?.dayLabel}</span>
           </p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
+        <div className="rounded-2xl bg-[var(--fill-1)] px-3.5 py-3">
           <p className="text-[11px] text-muted-foreground">本周最低</p>
           <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
             {roundTemperature(weekMin)}°
             <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">{coldest?.dayLabel}</span>
           </p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
+        <div className="rounded-2xl bg-[var(--fill-1)] px-3.5 py-3">
           <p className="text-[11px] text-muted-foreground">最大降水概率</p>
           <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
             {maxProb}
             <span className="ml-0.5 text-xs font-medium text-muted-foreground">%</span>
           </p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
+        <div className="rounded-2xl bg-[var(--fill-1)] px-3.5 py-3">
           <p className="text-[11px] text-muted-foreground">7 天累计降水</p>
           <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
             {totalPrecip.toFixed(1)}
@@ -75,7 +75,7 @@ export default function WeeklyForecastPanel() {
         </div>
       </div>
 
-      <div className="mt-5 min-w-0 rounded-[22px] border border-border/70 bg-background/35 p-3 sm:p-5">
+      <div className="mt-5 min-w-0 rounded-[22px] border border-border/70 bg-[var(--fill-1)] p-3 sm:p-5">
         <WeeklyTrendChart daily={daily} tempMode={tempMode} />
       </div>
 

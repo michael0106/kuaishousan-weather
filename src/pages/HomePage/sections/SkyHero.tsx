@@ -1,4 +1,15 @@
-import { Cloud, Droplets, Gauge, ShieldAlert, Sunrise, Sunset, Wind } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Cloud,
+  Droplets,
+  Gauge,
+  Navigation2,
+  Radar,
+  ShieldAlert,
+  Sunrise,
+  Sunset,
+  Wind,
+} from 'lucide-react';
 import TemperatureModeToggle from '@/components/TemperatureModeToggle';
 import WeatherIcon from '@/components/WeatherIcon';
 import { useWeather } from '@/context/weather-context';
@@ -21,7 +32,17 @@ function clamp01(value: number): number {
 }
 
 export default function SkyHero() {
-  const { forecast, daily, location, tempMode, snapshot, cycle, alerts, primarySource } = useWeather();
+  const {
+    forecast,
+    daily,
+    location,
+    tempMode,
+    snapshot,
+    cycle,
+    alerts,
+    primarySource,
+    nowcast,
+  } = useWeather();
   if (!forecast) return null;
 
   const current = forecast.current;
@@ -56,165 +77,178 @@ export default function SkyHero() {
 
   return (
     <section
+      aria-label={`${location.name}当前天气`}
       className={cn(
-        'sky-panel hero-text-shadow relative isolate overflow-hidden rounded-[28px] border border-foreground/10 px-5 py-5 shadow-xl sm:px-7 sm:py-7 lg:px-8',
+        'sky-panel relative isolate overflow-hidden rounded-[26px] px-5 py-6 shadow-[0_18px_40px_-20px_rgba(10,35,80,0.45)] sm:rounded-[28px] sm:px-8 sm:py-8',
         getSkyClass(meta.sky),
+        meta.sky === 'clear-night' && 'sky-stars',
       )}
     >
-      <div aria-hidden="true" className="instrument-grid pointer-events-none absolute inset-0 opacity-35" />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-28 -top-44 size-[460px] rounded-full border border-foreground/10" />
-      <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-24 size-[320px] rounded-full border border-foreground/12" />
-      <WeatherIcon
-        code={current.weather_code}
-        isDay={Boolean(current.is_day)}
-        className="pointer-events-none absolute -bottom-12 -right-6 hidden size-[280px] text-foreground/[0.07] lg:block"
-        strokeWidth={0.7}
+      {/* Uniform dark scrim guarantees >=4.5:1 for white typography across every sky gradient. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/24" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-black/24 to-transparent"
       />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-t from-background/50 via-transparent to-transparent" />
 
-      <div className="relative z-10">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] font-semibold tracking-[0.16em] text-foreground/75">
-          <span className="flex items-center gap-2">
-            <span className="inline-block size-1.5 rounded-full bg-primary" />
-            LIVE OBSERVATION · {dateLabel} {weekday}
-          </span>
-          <span className="flex flex-wrap items-center gap-2 tracking-normal">
+      <div className="relative z-10 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] font-medium text-white/90">
+            {dateLabel} · {weekday} · 更新于 {snapshotClock}
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
             {alerts.length > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/12 px-2.5 py-1 text-[11px] font-medium text-warning">
-                <ShieldAlert className="size-3.5" />
+              <Link
+                to="/cloudmap"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-semibold text-[#8a2c0d] shadow-sm transition-transform active:scale-[0.97]"
+              >
+                <ShieldAlert className="size-3.5" strokeWidth={2} />
                 官方预警 {alerts.length} 条
+              </Link>
+            ) : null}
+            {isStaleSnapshot ? (
+              <span className="hero-glass inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-white">
+                待同步快照
               </span>
             ) : null}
-            <span
-              className={cn(
-                'rounded-full border px-2.5 py-1 text-[11px] font-medium',
-                isStaleSnapshot
-                  ? 'border-warning/40 bg-warning/10 text-warning'
-                  : 'border-foreground/12 bg-background/22 text-foreground/80',
-              )}
-              title="统一快照每 15 分钟生成；周期内刷新直接读取本地缓存"
-            >
-              {isStaleSnapshot ? '旧周期快照' : '15 分钟快照'} · {snapshotClock}
-            </span>
-          </span>
+            <TemperatureModeToggle compact onSky />
+          </div>
         </div>
 
-        <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end">
+        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_352px] lg:items-end lg:gap-10">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-wide sm:text-[30px]">{location.name}</h1>
-              {location.admin1 ? <span className="text-sm text-foreground/68">{location.admin1}</span> : null}
+              <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white sm:text-[40px]">
+                {location.name}
+              </h1>
+              {location.admin1 ? (
+                <span className="text-[15px] font-normal text-white/85">{location.admin1}</span>
+              ) : null}
             </div>
 
-            <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3">
-              <div className="font-display text-[102px] font-semibold leading-[0.8] tracking-[-0.02em] sm:text-[132px]">
-                {roundTemperature(displayTemp)}
-                <span className="ml-0.5 inline-block align-top text-[0.42em] leading-none">°</span>
-              </div>
-              <div className="min-w-0 pb-1.5 sm:pb-2.5">
+            <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-4 sm:gap-x-8">
+              <p className="font-display text-[108px] font-light leading-[0.85] tracking-[-0.055em] text-white tabular-nums sm:text-[144px]">
+                {roundTemperature(displayTemp)}°
+              </p>
+              <div className="min-w-0 pb-1">
                 <div className="flex items-center gap-2.5">
                   <WeatherIcon
                     code={current.weather_code}
                     isDay={Boolean(current.is_day)}
-                    className="size-9 sm:size-10"
-                    strokeWidth={1.7}
+                    className="size-8 text-white sm:size-9"
+                    strokeWidth={1.75}
                   />
-                  <span className="text-2xl font-semibold sm:text-[28px]">{meta.label}</span>
+                  <p className="text-[24px] font-medium tracking-[-0.02em] text-white sm:text-[28px]">
+                    {meta.label}
+                  </p>
                 </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground/86">
-                  <span>{secondaryTemp}</span>
-                  {today ? (
-                    <span>
-                      · 今日 {roundTemperature(today.max)}° / {roundTemperature(today.min)}°
-                    </span>
-                  ) : null}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <TemperatureModeToggle compact />
-                  <span className="text-[11px] text-foreground/62">
-                    {tempMode === 'feels' ? '显示体感温度' : '显示气温'}
-                  </span>
-                </div>
+                {today ? (
+                  <p className="mt-2 text-[15px] font-medium text-white/95 tabular-nums sm:text-[16px]">
+                    最高 {roundTemperature(today.max)}° · 最低 {roundTemperature(today.min)}°
+                  </p>
+                ) : null}
+                <p className="mt-1 text-[13px] text-white/90">{secondaryTemp}</p>
               </div>
             </div>
 
-            <div className="mt-7 max-w-[560px]">
-              <div className="flex items-center justify-between text-[11px] text-foreground/72">
-                <span className="flex items-center gap-1.5">
-                  <Sunrise className="size-3.5" strokeWidth={1.8} />
-                  日出 {sunrise}
-                </span>
-                <span className="font-display tracking-[0.16em] text-foreground/55">DAYLIGHT ARC</span>
-                <span className="flex items-center gap-1.5">
-                  日落 {sunset}
-                  <Sunset className="size-3.5" strokeWidth={1.8} />
-                </span>
-              </div>
-              <div className="relative mt-2.5 h-8" aria-hidden="true">
-                <svg viewBox="0 0 560 32" preserveAspectRatio="none" className="h-full w-full overflow-visible">
-                  <defs>
-                    <linearGradient id="heroDaylight" x1="0" x2="1" y1="0" y2="0">
-                      <stop offset="0%" stopColor="var(--chart-3)" stopOpacity="0.35" />
-                      <stop offset="52%" stopColor="var(--chart-2)" stopOpacity="0.95" />
-                      <stop offset="100%" stopColor="var(--chart-4)" stopOpacity="0.45" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M6 27 Q 280 -18 554 27" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1" strokeDasharray="3 5" />
-                  <path
-                    d="M6 27 Q 280 -18 554 27"
-                    fill="none"
-                    stroke="url(#heroDaylight)"
-                    strokeWidth="1.5"
-                    strokeDasharray="700"
-                    strokeDashoffset={isDaylight ? 0 : 700}
-                    pathLength={700}
-                  />
-                  {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
-                    <line key={tick} x1={6 + tick * 548} x2={6 + tick * 548} y1="27" y2="32" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1" />
-                  ))}
-                </svg>
-                {hasArc ? (
-                  <span
-                    className="absolute top-1/2 flex size-3.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-background bg-chart-2 shadow-[0_0_0_4px_color-mix(in_oklab,var(--chart-2)_18%,transparent)] transition-[left,opacity] duration-700"
-                    style={{
-                      left: `${daylightProgress * 100}%`,
-                      top: `${isDaylight ? 42 - Math.sin(daylightProgress * Math.PI) * 24 : 80}%`,
-                      opacity: isDaylight ? 1 : 0.45,
-                    }}
-                    title={isDaylight ? `白昼进度 ${Math.round(daylightProgress * 100)}%` : '当前处于夜间'}
-                  />
-                ) : null}
-              </div>
+            <p className="mt-6 max-w-[560px] text-[17px] font-medium leading-snug tracking-[-0.01em] text-white sm:text-[20px]">
+              {nowcast?.headline ?? `${meta.label}，注意关注临近天气变化。`}
+            </p>
+            {nowcast?.detail ? (
+              <p className="mt-1.5 max-w-[560px] text-[14px] leading-relaxed text-white/90">{nowcast.detail}</p>
+            ) : null}
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                to="/cloudmap"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#0a4b9e] shadow-sm transition-all duration-200 hover:bg-white/95 active:scale-[0.97]"
+              >
+                <Radar className="size-4" strokeWidth={2.1} />
+                查看降水云图
+              </Link>
+              <Link
+                to="/forecast?range=120"
+                className="inline-flex min-h-11 items-center rounded-full bg-black/24 px-4 text-[14px] font-medium text-white ring-1 ring-white/35 transition-all duration-200 hover:bg-black/34 active:scale-[0.97]"
+              >
+                未来 2 小时分时
+              </Link>
             </div>
           </div>
 
           <div className="min-w-0">
-            <div className="grid grid-cols-2 gap-2.5">
-              {stats.map((stat) => {
-                const Icon = stat.icon;
-                return (
-                  <div key={stat.label} className="hero-glass rounded-2xl px-3.5 py-3">
-                    <p className="flex items-center gap-1.5 text-[11px] text-foreground/68">
-                      <Icon className="size-3.5" strokeWidth={1.8} />
-                      {stat.label}
-                    </p>
-                    <p className="tabular-nums mt-1.5 font-display text-[22px] font-medium leading-none tracking-wide">
-                      {stat.value}
-                    </p>
-                  </div>
-                );
-              })}
+            <div className="hero-glass rounded-[20px] p-4 sm:p-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                {stats.map((stat) => {
+                  const Icon = stat.icon;
+                  return (
+                    <div key={stat.label} className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[12px] font-medium text-white/85">
+                        <Icon className="size-3.5" strokeWidth={2} />
+                        {stat.label}
+                      </p>
+                      <p className="mt-1 text-[22px] font-medium leading-none tracking-[-0.02em] text-white tabular-nums">
+                        {stat.value}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 border-t border-white/20 pt-4">
+                <div className="flex items-center justify-between text-[12px] font-medium text-white/90 tabular-nums">
+                  <span className="flex items-center gap-1.5">
+                    <Sunrise className="size-3.5" strokeWidth={2} />
+                    日出 {sunrise}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    日落 {sunset}
+                    <Sunset className="size-3.5" strokeWidth={2} />
+                  </span>
+                </div>
+                <div className="relative mt-2.5 h-9" aria-hidden="true">
+                  <svg viewBox="0 0 320 36" preserveAspectRatio="none" className="h-full w-full overflow-visible">
+                    <path
+                      d="M4 30 Q 160 -12 316 30"
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity="0.35"
+                      strokeWidth="1.2"
+                      strokeDasharray="3 5"
+                    />
+                    <path
+                      d="M4 30 Q 160 -12 316 30"
+                      fill="none"
+                      stroke="#ffd60a"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeDasharray="330"
+                      strokeDashoffset={isDaylight ? 330 * (1 - daylightProgress) : 330}
+                    />
+                  </svg>
+                  {hasArc ? (
+                    <span
+                      className="absolute flex size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffd60a] ring-3 ring-white/35 transition-[left,top] duration-700"
+                      style={{
+                        left: `${4 + daylightProgress * 96}%`,
+                        top: `${isDaylight ? 83 - Math.sin(daylightProgress * Math.PI) * 64 : 83}%`,
+                        opacity: isDaylight ? 1 : 0.5,
+                      }}
+                      title={isDaylight ? `白昼进度 ${Math.round(daylightProgress * 100)}%` : '当前处于夜间'}
+                    />
+                  ) : null}
+                </div>
+              </div>
             </div>
-            <div className="hero-glass mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl px-3.5 py-2.5 text-[11px] text-foreground/72">
-              <span>
+
+            <p className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[12px] text-white/90">
+              <span className="inline-flex items-center gap-1">
+                <Navigation2 className="size-3.5" strokeWidth={2} />
                 {windDirectionLabel(current.wind_direction_10m)} · 阵风 {Math.round(current.wind_gusts_10m)} km/h
               </span>
-              <span className="font-display tracking-[0.12em] text-foreground/55">
-                {location.latitude.toFixed(2)}°N / {location.longitude.toFixed(2)}°E
+              <span className="tabular-nums">
+                观测 {formatCityClock(nowEpoch, offset)} ·{' '}
+                {primarySource === 'qweather' ? '和风天气' : 'Open-Meteo'}
               </span>
-            </div>
-            <p className="mt-2.5 text-[11px] leading-relaxed text-foreground/62">
-              观测时间 {formatCityClock(nowEpoch, offset)} · {primarySource === 'qweather' ? '和风天气实况 / 预警 + Open-Meteo 时序' : 'Open-Meteo 综合模式（和风天气兼容降级）'}
             </p>
           </div>
         </div>

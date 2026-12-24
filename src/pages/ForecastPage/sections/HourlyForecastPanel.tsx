@@ -1,219 +1,233 @@
 import { useMemo, useState } from 'react';
-import { ArrowUp, ChevronDown, Droplets, GitCompareArrows } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ChevronDown, CloudRain, Flame, Thermometer, Wind } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import HourlyTrendChart from '@/pages/ForecastPage/sections/HourlyTrendChart';
 import WeatherIcon from '@/components/WeatherIcon';
 import { useWeather } from '@/context/weather-context';
-import HourlyTrendChart from '@/pages/ForecastPage/sections/HourlyTrendChart';
-import { CHART_COLORS } from '@/lib/chart-colors';
-import { getWeatherMeta, roundTemperature, windArrowRotation } from '@/lib/weather';
+import { useChartPalette } from '@/lib/chart-colors';
+import { formatVisibility, getWeatherMeta, roundTemperature, windDirectionLabel } from '@/lib/weather';
 import { cn } from '@/lib/utils';
+import type { IHourlyPoint } from '@/types/weather';
 
-interface HourlyForecastPanelProps {
+interface IHourlyForecastPanelProps {
   range: 24 | 48;
 }
 
-export default function HourlyForecastPanel({ range }: HourlyForecastPanelProps) {
-  const { hourly, tempMode, consensus } = useWeather();
-  const [showAll, setShowAll] = useState(false);
+function groupByDay(points: IHourlyPoint[]): Array<{ dayKey: string; label: string; items: IHourlyPoint[] }> {
+  const groups: Array<{ dayKey: string; label: string; items: IHourlyPoint[] }> = [];
+  const seen = new Map<string, number>();
+  for (const point of points) {
+    const key = point.dayLabel || point.time.slice(0, 10);
+    const idx = seen.get(key);
+    if (idx === undefined) {
+      seen.set(key, groups.length);
+      groups.push({ dayKey: key, label: point.dayLabel, items: [point] });
+    } else {
+      groups[idx].items.push(point);
+    }
+  }
+  return groups;
+}
+
+export default function HourlyForecastPanel({ range }: IHourlyForecastPanelProps) {
+  const { forecast, hourly, consensus, tempMode, location, primarySource } = useWeather();
   const [showConsensus, setShowConsensus] = useState(true);
+  const [openHour, setOpenHour] = useState<string | null>(null);
+  const palette = useChartPalette();
+
   const points = useMemo(() => hourly.slice(0, range), [hourly, range]);
-  const visibleRows = showAll ? points : points.slice(0, Math.min(12, points.length));
+  const groups = useMemo(() => groupByDay(points), [points]);
 
-  if (points.length === 0) return null;
+  if (!forecast || points.length === 0) return null;
 
-  const maxPoint = points.reduce(
-    (best, point) => {
-      const value = tempMode === 'feels' ? point.apparentTemperature : point.temperature;
-      const bestValue = tempMode === 'feels' ? best.apparentTemperature : best.temperature;
-      return value > bestValue ? point : best;
-    },
+  const temps = points.map((point) => (tempMode === 'feels' ? point.apparentTemperature : point.temperature));
+  const feels = points.map((point) => point.apparentTemperature);
+  const rangeMax = Math.max(...temps);
+  const rangeMin = Math.min(...temps);
+  const meanTemp = temps.reduce((sum, value) => sum + value, 0) / temps.length;
+  const feelsMax = Math.max(...feels);
+  const feelsMin = Math.min(...feels);
+  const meanFeels = feels.reduce((sum, value) => sum + value, 0) / feels.length;
+  const maxPrecip = points.reduce(
+    (best, point) => (point.precipitation > best.precipitation ? point : best),
     points[0],
   );
-  const minPoint = points.reduce(
-    (best, point) => {
-      const value = tempMode === 'feels' ? point.apparentTemperature : point.temperature;
-      const bestValue = tempMode === 'feels' ? best.apparentTemperature : best.temperature;
-      return value < bestValue ? point : best;
-    },
+  const maxProb = points.reduce(
+    (best, point) => (point.probability > best.probability ? point : best),
     points[0],
   );
-
-  const maxTemp = tempMode === 'feels' ? maxPoint.apparentTemperature : maxPoint.temperature;
-  const minTemp = tempMode === 'feels' ? minPoint.apparentTemperature : minPoint.temperature;
+  const maxWind = points.reduce(
+    (best, point) => (point.windSpeed > best.windSpeed ? point : best),
+    points[0],
+  );
 
   return (
-    <section className="min-w-0 rounded-[26px] border border-border bg-card p-5 sm:p-6 lg:p-7">
+    <section className="sky-card p-5 sm:p-6 lg:p-7" aria-label={`${range} 小时趋势预报`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="font-display text-[11px] font-semibold tracking-[0.22em] text-muted-foreground">
-            HOURLY TREND
-          </p>
-          <h2 className="mt-1.5 text-xl font-semibold sm:text-2xl">未来 {range} 小时</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {tempMode === 'feels' ? '体感温度' : '平均气温'}走势 · 叠加 ECMWF / GFS / ICON 等权共识与逐小时降水概率
+        <div className="min-w-0">
+          <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-[26px]">
+            未来 {range} 小时趋势
+          </h2>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">
+            {location.name} · 当前口径：{tempMode === 'feels' ? '体感温度' : '气温'} · 逐小时数据与共识对齐
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="h-[2px] w-5 rounded-full" style={{ backgroundColor: CHART_COLORS.chart1 }} />
-            {tempMode === 'feels' ? '体感温度' : '气温'}
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowConsensus((value) => !value)}
-            aria-pressed={showConsensus}
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors',
-              showConsensus
-                ? 'border-chart-2/35 bg-chart-2/8 text-foreground/85'
-                : 'border-border bg-secondary/40 text-muted-foreground hover:text-foreground',
-            )}
-            title="切换独立模式共识虚线"
+
+        <div className="flex items-center gap-2.5 rounded-full bg-[var(--fill-1)] py-1.5 pl-3.5 pr-2">
+          <Switch
+            id={`consensus-switch-${range}`}
+            checked={showConsensus}
+            onCheckedChange={setShowConsensus}
+            aria-label="独立共识"
+          />
+          <label
+            htmlFor={`consensus-switch-${range}`}
+            className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-foreground select-none"
           >
-            <GitCompareArrows className="size-3.5" />
             独立共识
-            <span className="w-4 border-t border-dashed" style={{ borderColor: CHART_COLORS.chart2 }} />
-          </button>
-          <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[2px]" style={{ backgroundColor: CHART_COLORS.chart3 }} />
-            降水概率
-          </span>
+            {showConsensus ? (
+              <span
+                className="inline-block w-4 border-t-2 border-dashed"
+                style={{ borderColor: palette.chart2 }}
+                aria-hidden="true"
+              />
+            ) : null}
+          </label>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
-          <p className="text-[11px] text-muted-foreground">{tempMode === 'feels' ? '体感最高' : '气温最高'}</p>
-          <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
-            {roundTemperature(maxTemp)}°
-            <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">{maxPoint.hourLabel}</span>
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="inset-tile p-3.5 sm:p-4">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Thermometer className="size-3.5 text-accent-text" strokeWidth={2} />
+            {tempMode === 'feels' ? '体感最高' : '最高气温'}
+          </p>
+          <p className="mt-2 text-[24px] font-semibold leading-none text-foreground tabular-nums">
+            {roundTemperature(rangeMax)}°
+          </p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            体感 {roundTemperature(feelsMax)}°
           </p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
-          <p className="text-[11px] text-muted-foreground">{tempMode === 'feels' ? '体感最低' : '气温最低'}</p>
-          <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
-            {roundTemperature(minTemp)}°
-            <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">{minPoint.hourLabel}</span>
+        <div className="inset-tile p-3.5 sm:p-4">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Thermometer className="size-3.5 text-chart-3" strokeWidth={2} />
+            {tempMode === 'feels' ? '体感最低' : '最低气温'}
+          </p>
+          <p className="mt-2 text-[24px] font-semibold leading-none text-foreground tabular-nums">
+            {roundTemperature(rangeMin)}°
+          </p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            体感 {roundTemperature(feelsMin)}°
           </p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
-          <p className="text-[11px] text-muted-foreground">模型共识时段</p>
-          <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
-            {consensus.filter((point) => point.sourcesUsed >= 2).length}
-            <span className="ml-1 text-[11px] font-medium text-muted-foreground">/ {points.length} h</span>
+        <div className="inset-tile p-3.5 sm:p-4">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Flame className="size-3.5 text-chart-2" strokeWidth={2} />
+            平均温度
           </p>
+          <p className="mt-2 text-[24px] font-semibold leading-none text-foreground tabular-nums">
+            {roundTemperature(meanTemp)}°
+          </p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">体感均温 {roundTemperature(meanFeels)}°</p>
         </div>
-        <div className="rounded-2xl bg-secondary/50 px-3.5 py-3">
-          <p className="text-[11px] text-muted-foreground">峰值降水概率</p>
-          <p className="tabular-nums mt-1 font-display text-[26px] font-semibold leading-none">
-            {Math.max(...points.map((point) => point.probability))}
-            <span className="ml-0.5 text-xs font-medium text-muted-foreground">%</span>
+        <div className="inset-tile p-3.5 sm:p-4">
+          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <CloudRain className="size-3.5 text-accent-text" strokeWidth={2} />
+            降水与风峰值
+          </p>
+          <p className="mt-2 text-[24px] font-semibold leading-none text-foreground tabular-nums">
+            {maxProb.probability}%
+          </p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            最大降水 {maxPrecip.precipitation.toFixed(1)} mm · 最大风 {Math.round(maxWind.windSpeed)} km/h
           </p>
         </div>
       </div>
 
-      <div className="mt-5 min-w-0 rounded-[22px] border border-border/70 bg-background/35 p-3 sm:p-5">
+      <div className="inset-tile mt-4 min-w-0 overflow-hidden p-3 sm:p-4">
         <HourlyTrendChart points={points} tempMode={tempMode} consensus={consensus} showConsensus={showConsensus} />
       </div>
 
-      <div className="mt-5 min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-foreground/85">逐小时明细</p>
-          <p className="text-[11px] text-muted-foreground">
-            {showAll ? `已显示 ${points.length} 小时` : `当前显示前 ${Math.min(12, points.length)} 小时`} · 当前口径：
-            {tempMode === 'feels' ? '体感温度' : '平均气温'}
-          </p>
+      <div className="mt-5 space-y-3">
+        <div className="flex items-center justify-between px-1 text-[12px] text-muted-foreground">
+          <span>逐小时明细 · 点击行展开完整要素</span>
+          <span className="hidden items-center gap-1 sm:inline-flex">
+            <Wind className="size-3.5" /> 风速 · 降水 · 体感
+          </span>
         </div>
 
-        <div className="mt-3 hidden grid-cols-[112px_minmax(0,1fr)_64px_72px_66px_84px] gap-2 px-2 pb-2 text-[11px] text-muted-foreground sm:grid">
-          <span>时间</span>
-          <span>天气</span>
-          <span className={cn('text-right', tempMode === 'average' && 'font-medium text-foreground/85')}>气温</span>
-          <span className={cn('text-right', tempMode === 'feels' && 'font-medium text-foreground/85')}>体感</span>
-          <span className="text-right">降水概率</span>
-          <span className="text-right">风速</span>
+        <div className="space-y-4">
+          {groups.map((group) => (
+            <div key={group.dayKey} className="apple-list-group">
+              <div className="flex items-center justify-between border-b border-[var(--separator)] bg-[var(--fill-1)] px-4 py-2 text-[12px] font-medium text-muted-foreground">
+                <span>{group.label}</span>
+                <span className="tabular-nums">
+                  最高 {roundTemperature(Math.max(...group.items.map((p) => (tempMode === 'feels' ? p.apparentTemperature : p.temperature))))}°
+                </span>
+              </div>
+              {group.items.map((point) => {
+                const meta = getWeatherMeta(point.weatherCode, point.isDay);
+                const isOpen = openHour === point.time;
+                const value = tempMode === 'feels' ? point.apparentTemperature : point.temperature;
+                const tempSpan = Math.max(1, rangeMax - rangeMin);
+                const dotPct = Math.min(98, Math.max(2, ((value - rangeMin) / tempSpan) * 100));
+                return (
+                  <div key={point.time} className="border-b border-[var(--separator)] last:border-b-0">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenHour(isOpen ? null : point.time)}
+                      className="grid w-full grid-cols-[56px_minmax(0,1fr)_60px] items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-[var(--fill-1)] sm:grid-cols-[68px_150px_minmax(0,1fr)_104px_60px] sm:gap-3"
+                    >
+                      <span className="text-[14px] font-medium text-foreground tabular-nums">
+                        {point.hourLabel}
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                        <WeatherIcon code={point.weatherCode} isDay={point.isDay} colored className="size-4 shrink-0" />
+                        <span className="truncate font-medium text-foreground">{meta.label}</span>
+                      </span>
+                      <span className="hidden min-w-0 sm:block" aria-hidden="true">
+                        <span className="relative block h-1.5 w-full max-w-[140px] rounded-full bg-[var(--fill-2)]">
+                          <span
+                            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent-fill)] ring-2 ring-[var(--card)]"
+                            style={{ left: `${dotPct}%` }}
+                          />
+                        </span>
+                      </span>
+                      <span className="hidden text-right text-[12px] text-muted-foreground tabular-nums sm:block">
+                        {Math.round(point.windSpeed)} km/h · {point.probability}%
+                      </span>
+                      <span className="flex items-center justify-end gap-1 text-[17px] font-semibold text-foreground tabular-nums">
+                        {roundTemperature(value)}°
+                        <ChevronDown
+                          className={cn('size-3.5 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')}
+                        />
+                      </span>
+                    </button>
+                    {isOpen ? (
+                      <div className="bg-[var(--fill-1)] px-4 py-3 text-[12px] text-muted-foreground">
+                        <p>
+                          体感 <span className="text-foreground">{roundTemperature(point.apparentTemperature)}°</span>
+                          {' '}· 降水 <span className="text-foreground">{point.precipitation.toFixed(1)} mm</span>
+                          {' '}· 降水概率 <span className="text-foreground">{point.probability}%</span>
+                          {' '}· 湿度 <span className="text-foreground">{point.humidity}%</span>
+                          {' '}· 风 <span className="text-foreground">{windDirectionLabel(point.windDirection)} {Math.round(point.windSpeed)} km/h</span>
+                          {' '}· 能见度 <span className="text-foreground">{formatVisibility(point.visibility)}</span>
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
-
-        <div className="scroll-rail overscroll-x-contain">
-          <div className="min-w-[520px] sm:min-w-0">
-            {visibleRows.map((point, index) => {
-              const meta = getWeatherMeta(point.weatherCode, point.isDay);
-              return (
-                <div
-                  key={point.time}
-                  className={cn(
-                    'grid grid-cols-[72px_minmax(0,1fr)_44px_52px] items-center gap-2 border-b border-border/45 px-2 py-2.5 last:border-b-0 sm:grid-cols-[112px_minmax(0,1fr)_64px_72px_66px_84px]',
-                    index === 0 && 'rounded-xl border-b-transparent bg-primary/8',
-                  )}
-                >
-                  <div className="min-w-0">
-                    <p className={cn('text-sm font-medium', index === 0 && 'text-primary')}>
-                      {index === 0 ? '现在' : point.hourLabel}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{point.dayLabel}</p>
-                  </div>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <WeatherIcon
-                      code={point.weatherCode}
-                      isDay={point.isDay}
-                      className={cn('size-5', index === 0 ? 'text-primary' : 'text-foreground/80')}
-                      strokeWidth={1.7}
-                    />
-                    <span className="truncate text-sm">{meta.label}</span>
-                  </div>
-                  <span
-                    className={cn(
-                      'text-right font-display text-lg font-semibold leading-none',
-                      tempMode !== 'average' && 'text-muted-foreground',
-                    )}
-                  >
-                    {roundTemperature(point.temperature)}°
-                  </span>
-                  <span
-                    className={cn(
-                      'hidden text-right font-display text-sm leading-none sm:block',
-                      tempMode === 'feels' ? 'font-semibold text-foreground' : 'text-muted-foreground',
-                    )}
-                  >
-                    {roundTemperature(point.apparentTemperature)}°
-                  </span>
-                  <div
-                    className={cn(
-                      'flex items-center justify-end gap-1 text-xs',
-                      point.probability > 0 ? 'text-chart-3' : 'text-muted-foreground',
-                    )}
-                  >
-                    <Droplets className="size-3.5 shrink-0" strokeWidth={1.8} />
-                    <span className="font-display text-sm leading-none">{point.probability}%</span>
-                  </div>
-                  <div className="hidden items-center justify-end gap-1.5 text-xs text-muted-foreground sm:flex">
-                    <ArrowUp
-                      className="size-3.5 shrink-0"
-                      strokeWidth={1.9}
-                      style={{ transform: `rotate(${windArrowRotation(point.windDirection)}deg)` }}
-                    />
-                    <span className="font-display text-sm leading-none">{Math.round(point.windSpeed)} km/h</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {points.length > 12 ? (
-          <div className="mt-4 flex justify-center">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowAll((previous) => !previous)}
-              className="rounded-full border-border bg-secondary px-5 text-sm hover:bg-secondary/80"
-            >
-              {showAll ? '收起至 12 小时' : `展开全部 ${points.length} 小时`}
-              <ChevronDown className={cn('size-4 transition-transform', showAll && 'rotate-180')} />
-            </Button>
-          </div>
-        ) : null}
       </div>
+
+      <p className="mt-4 text-[12px] text-muted-foreground">
+        数据源：{primarySource === 'qweather' ? '和风天气（小时预报）+ Open-Meteo 多模式交叉校验' : 'Open-Meteo 多模式融合'} · 独立共识来自多数值模式平均
+      </p>
     </section>
   );
 }

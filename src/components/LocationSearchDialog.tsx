@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, LoaderCircle, MapPin, Search, SearchX } from 'lucide-react';
+import { Check, ChevronRight, Crosshair, LoaderCircle, MapPin, Search, SearchX, CircleX } from 'lucide-react';
 import { searchLocations } from '@/api/weather';
 import {
   Dialog,
@@ -132,121 +132,157 @@ export default function LocationSearchDialog({ open, onOpenChange }: LocationSea
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[min(660px,92dvh)] flex-col gap-0 overflow-hidden rounded-[24px] border-border bg-popover p-0 sm:max-w-[520px]">
-        <DialogHeader className="shrink-0 border-b border-border px-5 pb-4 pt-5 text-left">
-          <DialogTitle className="text-lg font-semibold">选择城市</DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
-            搜索全球城市，查看当地的卫星云图与分时降水
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden bg-[var(--bg-grouped)] p-0 sm:max-w-[500px]">
+        <DialogHeader className="shrink-0 px-5 pt-3 pb-3 text-left sm:px-6 sm:pt-6">
+          <DialogTitle>选择城市</DialogTitle>
+          <DialogDescription className="text-[13px]">
+            搜索城市，查看当地实况、分时预报与降水云图
           </DialogDescription>
         </DialogHeader>
 
-        <div className="shrink-0 space-y-3 px-5 pt-4">
+        <div className="shrink-0 space-y-3 px-4 sm:px-5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-muted-foreground"
+              strokeWidth={2}
+            />
             <Input
               autoFocus
+              type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="输入城市名，如 北京、上海、东京"
-              className="h-11 rounded-2xl border-input bg-secondary pl-10 pr-10 text-sm placeholder:text-muted-foreground"
+              placeholder="城市名称、拼音或英文，如 北京"
+              className="pl-10 pr-11"
               aria-label="搜索城市"
               aria-busy={showSpinner}
             />
             {showSpinner ? (
-              <LoaderCircle className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
+              <LoaderCircle
+                className={`pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-accent-text motion-safe:animate-spin ${query ? 'right-11' : 'right-3.5'}`}
+                aria-hidden="true"
+              />
+            ) : null}
+            {query ? (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                onClick={() => {
+                  setQuery('');
+                  setSearchState(INITIAL_SEARCH);
+                }}
+                className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <CircleX className="size-4" strokeWidth={2} />
+              </button>
             ) : null}
           </div>
 
-          <button
-            type="button"
-            onClick={handleLocate}
-            disabled={locating}
-            className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-border bg-card px-3.5 py-3 text-left transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-70"
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
-                {locating ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <Crosshair className="size-4" />
-                )}
+          <div className="apple-list-group">
+            <button
+              type="button"
+              onClick={handleLocate}
+              disabled={locating}
+              className="apple-list-row w-full text-left transition-colors active:bg-[var(--fill-1)] disabled:cursor-wait disabled:opacity-60"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--accent-fill)_12%,transparent)] text-accent-text">
+                  {locating ? (
+                    <LoaderCircle className="size-[18px] motion-safe:animate-spin" />
+                  ) : (
+                    <Crosshair className="size-[18px]" strokeWidth={2} />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-medium text-foreground">
+                    {locating ? '正在定位…' : '使用我的当前位置'}
+                  </span>
+                  <span className="mt-0.5 block text-[12px] text-muted-foreground">仅在你点击时读取一次位置</span>
+                </span>
               </span>
-              <span>
-                <span className="block text-sm font-medium">{locating ? '正在定位…' : '使用我的当前位置'}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">需要浏览器授予定位权限</span>
-              </span>
-            </span>
-            <span className="text-xs font-medium text-primary">定位</span>
-          </button>
+              <ChevronRight className="size-4 shrink-0 text-[var(--label-3)]" />
+            </button>
+          </div>
 
           {geoError ? (
             <p
               role="alert"
-              className="rounded-2xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-xs leading-relaxed text-warning"
+              className="rounded-[14px] bg-warning/10 px-3.5 py-2.5 text-[13px] leading-relaxed text-warning"
             >
               {geoError}
             </p>
           ) : null}
         </div>
 
-        <div className="mt-3 flex min-h-0 flex-1 flex-col px-5 pb-5">
-          <div className="mb-2 flex shrink-0 items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="mb-2 flex shrink-0 items-center justify-between px-1">
+            <span className="text-[12px] font-medium text-muted-foreground">
               {keyword ? '搜索结果' : '常用城市'}
             </span>
             <span className="text-[11px] text-muted-foreground">Open-Meteo 地理编码</span>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pr-1 sm:max-h-[300px]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain sm:max-h-[300px]">
             {searchError ? (
               <p
                 role="alert"
-                className="rounded-2xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+                className="rounded-[14px] bg-destructive/10 px-4 py-3 text-[14px] text-destructive"
               >
                 {searchError}
               </p>
             ) : null}
 
             {!searchError && displayResults.length === 0 && keyword && !showSpinner ? (
-              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-4 py-10 text-center">
-                <SearchX className="size-7 text-muted-foreground" strokeWidth={1.6} />
-                <p className="text-sm font-medium">没有找到匹配的城市</p>
-                <p className="text-xs text-muted-foreground">试试输入城市拼音、英文名或更完整的名称</p>
+              <div className="flex flex-col items-center gap-2 rounded-[16px] bg-[var(--card)] px-4 py-10 text-center">
+                <SearchX className="size-7 text-muted-foreground" strokeWidth={1.8} />
+                <p className="text-[15px] font-medium text-foreground">没有找到匹配的城市</p>
+                <p className="text-[13px] text-muted-foreground">试试输入城市拼音、英文名或更完整的名称</p>
               </div>
             ) : null}
 
-            <div className={cn('space-y-1 transition-opacity', showSpinner && displayResults.length > 0 && 'opacity-45')}>
-              {displayResults.map((place) => {
-                const isCurrent = place.id === location.id;
-                const region = [place.admin1, place.country].filter(Boolean).join(' · ');
-                return (
-                  <button
-                    key={place.id}
-                    type="button"
-                    onClick={() => handleSelect(place)}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-secondary"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
-                      <MapPin className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{place.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {region || `${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°`}
+            {displayResults.length > 0 ? (
+              <div
+                className={cn(
+                  'apple-list-group transition-opacity duration-200',
+                  showSpinner && 'opacity-55',
+                )}
+              >
+                {displayResults.map((place) => {
+                  const isCurrent = place.id === location.id;
+                  const region = [place.admin1, place.country].filter(Boolean).join(' · ');
+                  return (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => handleSelect(place)}
+                      aria-current={isCurrent ? 'true' : undefined}
+                      className="apple-list-row w-full text-left transition-colors hover:bg-[var(--fill-1)] active:bg-[var(--fill-2)]"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <MapPin
+                          className={cn('size-4 shrink-0', isCurrent ? 'text-accent-text' : 'text-muted-foreground')}
+                          strokeWidth={2}
+                        />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[15px] font-medium text-foreground">{place.name}</span>
+                          <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
+                            {region || `${place.latitude.toFixed(2)}°, ${place.longitude.toFixed(2)}°`}
+                          </span>
+                        </span>
                       </span>
-                    </span>
-                    {isCurrent ? (
-                      <span className="shrink-0 rounded-full bg-primary/12 px-2.5 py-1 text-[11px] font-medium text-primary">
-                        当前
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+                      {isCurrent ? (
+                        <>
+                          <Check className="size-4 shrink-0 text-accent-text" strokeWidth={2.4} />
+                          <span className="sr-only">当前城市</span>
+                        </>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {!keyword && displayResults.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+              <div className="rounded-[16px] bg-[var(--card)] px-4 py-8 text-center text-[14px] text-muted-foreground">
                 输入城市名称开始搜索
               </div>
             ) : null}

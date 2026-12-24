@@ -37,7 +37,8 @@ function Slider({
       min={min}
       max={max}
       className={cn(
-        "relative flex w-full touch-none items-center select-none cursor-pointer data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
+        "relative flex h-8 w-full touch-none cursor-pointer items-center select-none",
+        "data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-8 data-[orientation=vertical]:flex-col",
         className
       )}
       disabled={disabled}
@@ -63,13 +64,13 @@ function Slider({
       <SliderPrimitive.Track
         data-slot="slider-track"
         className={cn(
-          "bg-muted relative grow overflow-hidden rounded-full data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5"
+          "relative grow overflow-hidden rounded-full bg-[var(--fill-2)] data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1"
         )}
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
           className={cn(
-            "bg-primary absolute data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full"
+            "absolute bg-[var(--accent-fill)] data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full"
           )}
         />
       </SliderPrimitive.Track>
@@ -77,7 +78,13 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          className="border-primary ring-ring/50 block size-4 shrink-0 rounded-full border bg-white shadow-sm transition-[color,box-shadow] not-data-disabled:hover:ring-4 not-data-disabled:focus-visible:ring-4 not-data-disabled:focus-visible:outline-hidden disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed disabled:opacity-50"
+          aria-label="不透明度"
+          className={cn(
+            "block size-6 shrink-0 rounded-full border-0 bg-white shadow-[0_1px_4px_rgba(0,0,0,0.22),0_1px_2px_rgba(0,0,0,0.12)]",
+            "transition-transform duration-200 ease-out outline-none hover:scale-105 active:scale-105",
+            "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[var(--accent)]",
+            "disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed disabled:opacity-50"
+          )}
         />
       ))}
     </SliderPrimitive.Root>

@@ -1,3 +1,4 @@
+import { useTheme } from 'next-themes';
 import {
   Area,
   CartesianGrid,
@@ -36,7 +37,7 @@ function NowcastTooltip({ active, payload }: NowcastTooltipProps) {
   if (!active || !point) return null;
   return (
     <div className="rounded-xl border border-border bg-popover px-3.5 py-2.5 shadow-xl">
-      <p className="font-display text-sm font-semibold tracking-wide text-foreground">
+      <p className="font-display text-sm font-semibold tracking-normal text-foreground">
         {point.label} · +{point.minutesFromNow} 分
       </p>
       <div className="mt-2 space-y-1 text-xs">
@@ -64,6 +65,7 @@ function NowcastTooltip({ active, payload }: NowcastTooltipProps) {
 }
 
 export default function PrecipDetailChart({ points, activeMinutesFromNow = null }: PrecipDetailChartProps) {
+  useTheme();
   const reducedMotion = usePrefersReducedMotion();
   const maxValue = Math.max(...points.map((point) => point.precipitation));
   const yMax = Math.max(0.6, Math.ceil(maxValue * 1.25 * 10) / 10);

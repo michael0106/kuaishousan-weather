@@ -152,7 +152,7 @@ export function useOneTapLocate(options: {
       try {
         const radarMeta = metaRef.current ?? (await fetchRainViewerMeta(signal));
         if (!isActive()) return;
-        const pastFrames = [...radarMeta.frames].sort((a, b) => a.time - b.time).slice(-9);
+        const pastFrames = radarMeta.frames.toSorted((a, b) => a.time - b.time).slice(-9);
         const latestIndex = pastFrames.length - 1;
         const latest = pastFrames[latestIndex];
         let tilesRequestedCurrent = 0;

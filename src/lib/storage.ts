@@ -137,6 +137,9 @@ export function readCloudSettings(): ICloudMapSettings {
 
 export function saveCloudSettings(settings: ICloudMapSettings): void {
   writeJson(CLOUD_SETTINGS_KEY, settings);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('ksy-cloud-settings'));
+  }
 }
 
 export interface IMapView {

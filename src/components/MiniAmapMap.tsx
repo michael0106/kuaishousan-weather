@@ -1,3 +1,4 @@
+import { useTheme } from 'next-themes';
 import { useMemo } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
 import { CHART_COLORS } from '@/lib/chart-colors';
@@ -15,6 +16,7 @@ const AMAP_TILE_URL =
   'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
 
 export default function MiniAmapMap({ location, radarHost, radarPath, radarOpacity = 0.72 }: MiniAmapMapProps) {
+  useTheme();
   const center = useMemo(() => wgs84ToGcj02(location.latitude, location.longitude), [location.latitude, location.longitude]);
   return (
     <MapContainer

@@ -54,8 +54,8 @@ function levelClass(level: ArrivalLevel): string {
   if (level === 'impacting') return 'border-destructive/45 bg-destructive/12 text-destructive';
   if (level === 'high') return 'border-chart-2/50 bg-chart-2/12 text-chart-2';
   if (level === 'medium') return 'border-warning/45 bg-warning/12 text-warning';
-  if (level === 'low') return 'border-primary/35 bg-primary/8 text-primary';
-  return 'border-border bg-secondary/55 text-muted-foreground';
+  if (level === 'low') return 'border-primary/35 bg-[color-mix(in_srgb,var(--accent-fill)_10%,var(--card))] text-accent-text';
+  return 'border-border bg-[var(--fill-1)] text-muted-foreground';
 }
 
 function playbackLabel(minute: number): string {
@@ -86,7 +86,7 @@ function ErrorActions({
       <button
         type="button"
         onClick={onPickOnMap}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/85 transition-colors hover:bg-secondary"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
       >
         <Crosshair className="size-3.5" />
         在地图上点选位置
@@ -94,7 +94,7 @@ function ErrorActions({
       <button
         type="button"
         onClick={onCityView}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
       >
         继续按城市查看
       </button>
@@ -135,10 +135,10 @@ export default function NearestRainPanel({
   const canStep = endMinute > startMinute;
 
   return (
-    <aside className="min-w-0 max-w-full overflow-hidden rounded-[24px] border border-primary/25 bg-card p-4 shadow-[0_18px_45px_-32px_rgba(62,224,196,0.65)] sm:p-5">
+    <aside className="sky-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-[10px] font-semibold tracking-[0.2em] text-primary">
+          <p className="font-display text-[10px] font-semibold tracking-normal text-accent-text">
             ONE-TAP RAIN CHASE · 最近雨带
           </p>
           <h2 className="mt-1 flex flex-wrap items-center gap-2 text-base font-semibold sm:text-lg">
@@ -149,14 +149,14 @@ export default function NearestRainPanel({
               </span>
             ) : null}
             {stale ? (
-              <span className="rounded-full border border-border bg-secondary/55 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <span className="rounded-full border border-border bg-[var(--fill-1)] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                 缓存数据 · 非实时
               </span>
             ) : null}
           </h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
-              <MapPin className="size-3.5 text-primary" />
+              <MapPin className="size-3.5 text-accent-text" />
               {phase === 'locating' || phase === 'analyzing' || phase === 'picking' ? '我的位置' : sourceLabel}
             </span>
             {accuracyLow ? <span className="text-warning">定位精度较低</span> : null}
@@ -170,18 +170,18 @@ export default function NearestRainPanel({
           onClick={onClear}
           aria-label="清除定位并退出追雨"
           title="清除定位"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-background/40 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-[var(--fill-1)] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <X className="size-4" />
         </button>
       </div>
 
       {phase === 'locating' || phase === 'picking' || phase === 'analyzing' ? (
-        <div className="mt-4 rounded-2xl border border-border/70 bg-background/30 px-4 py-5 text-center">
+        <div className="mt-4 rounded-2xl border border-border/70 bg-[var(--fill-1)] px-4 py-5 text-center">
           {phase === 'picking' ? (
-            <Crosshair className="mx-auto size-6 text-primary" />
+            <Crosshair className="mx-auto size-6 text-accent-text" />
           ) : (
-            <LoaderCircle className="mx-auto size-6 animate-spin text-primary" />
+            <LoaderCircle className="mx-auto size-6 motion-safe:animate-spin text-accent-text" />
           )}
           <p className="mt-2 text-sm font-medium">
             {phase === 'locating'
@@ -202,7 +202,7 @@ export default function NearestRainPanel({
               <button
                 type="button"
                 onClick={onCityView}
-                className="inline-flex min-h-11 items-center rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="inline-flex min-h-11 items-center rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 继续按城市查看
               </button>
@@ -234,8 +234,8 @@ export default function NearestRainPanel({
       ) : null}
 
       {phase === 'empty' ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-border bg-background/25 px-4 py-5 text-center">
-          <CloudRain className="mx-auto size-6 text-muted-foreground/75" strokeWidth={1.6} />
+        <div className="mt-4 rounded-2xl border border-dashed border-border bg-[var(--fill-1)] px-4 py-5 text-center">
+          <CloudRain className="mx-auto size-6 text-muted-foreground" strokeWidth={1.6} />
           <p className="mt-2 text-sm font-medium">以你为中心约 1200 km 内暂未发现正在下雨的雨带</p>
           <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
             三档雷达视野均未找到达到 30 km² 的降雨回波；不编造、不用云量替代降水。
@@ -252,7 +252,7 @@ export default function NearestRainPanel({
             <button
               type="button"
               onClick={onPickOnMap}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/85 hover:bg-secondary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-foreground hover:bg-secondary"
             >
               <Crosshair className="size-3.5" />
               在地图上点选位置
@@ -260,7 +260,7 @@ export default function NearestRainPanel({
             <button
               type="button"
               onClick={onCityView}
-              className="inline-flex min-h-11 items-center rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              className="inline-flex min-h-11 items-center rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               按城市查看
             </button>
@@ -272,7 +272,7 @@ export default function NearestRainPanel({
         <div className="mt-4 space-y-4">
           <div className={cn('rounded-2xl border px-3.5 py-3.5', levelClass(arrival.level))}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full border border-current/25 bg-background/35 px-2.5 py-1 text-[10px] font-semibold">
+              <span className="rounded-full border border-current/25 bg-[var(--fill-1)] px-2.5 py-1 text-[10px] font-semibold">
                 {LEVEL_LABEL[arrival.level]}
               </span>
               <span className="text-[10px] font-medium opacity-85">
@@ -286,7 +286,7 @@ export default function NearestRainPanel({
           </div>
 
           <div>
-            <p className="text-[10px] font-medium tracking-wide text-muted-foreground">未来 {analysis.arrival.horizonMinutes || 60} 分钟 · 距你距离</p>
+            <p className="text-[10px] font-medium tracking-normal text-muted-foreground">未来 {analysis.arrival.horizonMinutes || 60} 分钟 · 距你距离</p>
             <div className="mt-2 grid grid-cols-5 gap-1.5">
               {arrival.timeline.map((point) => {
                 const isNow = point.minute === 0;
@@ -299,8 +299,8 @@ export default function NearestRainPanel({
                       near
                         ? 'border-warning/45 bg-warning/10'
                         : isNow
-                          ? 'border-primary/35 bg-primary/8'
-                          : 'border-border/70 bg-background/30',
+                          ? 'border-primary/35 bg-[color-mix(in_srgb,var(--accent-fill)_10%,var(--card))]'
+                          : 'border-border/70 bg-[var(--fill-1)]',
                     )}
                   >
                     <p className="text-[10px] text-muted-foreground">{isNow ? '现在' : `+${point.minute}`}</p>
@@ -322,7 +322,7 @@ export default function NearestRainPanel({
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border border-border/70 bg-background/25 p-3.5">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border border-border/70 bg-[var(--fill-1)] p-3.5">
             <div className="min-w-0">
               <p className="text-[10px] text-muted-foreground">边界距离 / 方位</p>
               <p className="mt-0.5 truncate text-sm font-semibold tabular-nums">
@@ -365,12 +365,12 @@ export default function NearestRainPanel({
           </div>
 
           {analysis.trackBroken ? (
-            <p className="rounded-xl border border-warning/30 bg-warning/8 px-3 py-2 text-[11px] leading-relaxed text-foreground/80">
+            <p className="rounded-xl border border-warning/30 bg-warning/8 px-3 py-2 text-[11px] leading-relaxed text-foreground">
               轨迹样本不连续：只展示最近连续段，断开的历史帧没有强行连线。
             </p>
           ) : null}
           {notice ? (
-            <p className="rounded-xl border border-border/70 bg-background/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="rounded-xl border border-border/70 bg-[var(--fill-1)] px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
               {notice}
             </p>
           ) : null}
@@ -394,7 +394,7 @@ export default function NearestRainPanel({
                   type="button"
                   onClick={() => onStepPlayback(-5)}
                   disabled={!canStep}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/85 transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   −5 分钟
                 </button>
@@ -402,7 +402,7 @@ export default function NearestRainPanel({
                   type="button"
                   onClick={() => onStepPlayback(5)}
                   disabled={!canStep}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/85 transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   +5 分钟
                 </button>
@@ -421,7 +421,7 @@ export default function NearestRainPanel({
             <button
               type="button"
               onClick={onFocusBand}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/85 transition-colors hover:bg-secondary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
             >
               <Target className="size-3.5" />
               聚焦雨带
@@ -429,14 +429,14 @@ export default function NearestRainPanel({
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background/45 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-[var(--fill-1)] px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               <X className="size-3.5" />
               清除定位
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-[10px] leading-relaxed text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--separator)] pt-3 text-[10px] leading-relaxed text-muted-foreground">
             {hasAlerts ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 font-medium text-warning">
                 <TriangleAlert className="size-3" />

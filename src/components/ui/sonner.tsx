@@ -47,7 +47,7 @@ function Toaster({ className, style, icons, ...props }: ToasterProps) {
           />
         ),
         close: <XIcon className="size-4 text-accent-foreground" />,
-        loading: <Loader2Icon className="size-4 animate-spin text-primary" />,
+        loading: <Loader2Icon className="size-4 motion-safe:animate-spin text-accent-text" />,
         ...icons,
       }}
       style={
