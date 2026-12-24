@@ -9,8 +9,8 @@ import {
   RefreshCw,
   Search,
   Sun,
-  Umbrella,
 } from 'lucide-react';
+import brandIconUrl from '@/assets/brand-icon.svg';
 import LocationSearchDialog from '@/components/LocationSearchDialog';
 import { NAV_ITEMS } from '@/components/navigation';
 import {
@@ -91,9 +91,11 @@ export default function AppHeader() {
           className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           aria-label="快收伞（Open彩云）首页"
         >
-          <span className="flex size-9 items-center justify-center rounded-[11px] bg-[var(--accent-fill)] text-white shadow-[0_2px_8px_-2px_rgba(0,113,236,0.45)]">
-            <Umbrella className="size-[19px]" strokeWidth={2} />
-          </span>
+          <img
+            src={brandIconUrl}
+            alt=""
+            className="size-9 shrink-0 rounded-[11px] shadow-[0_2px_10px_-3px_rgba(20,24,46,0.45)] ring-1 ring-black/[0.06] dark:ring-white/10"
+          />
           <span className="leading-tight">
             <span className="block text-[16px] font-semibold tracking-[-0.01em] text-foreground">快收伞</span>
             <span className="hidden text-[11px] text-muted-foreground sm:block">Open彩云</span>

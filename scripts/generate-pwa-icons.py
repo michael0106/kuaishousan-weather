@@ -1,152 +1,139 @@
-"""Generate 快收伞（Open彩云） PWA icons (512 / 192 / 180) with a radar + cloud motif."""
+"""Generate 快收伞（Open彩云） brand & PWA icons from the approved 「版本① 棱镜折面伞」 geometry.
+
+Deterministically renders the approved master motif (geometric faceted umbrella canopy
+with cyan fold + 5 rounded rain bars on deep ink-blue #14182E) into:
+- src/assets/brand-icon.svg, src/assets/favicon.svg
+- public/icons/icon-{512,192,180,32}.png
+- ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png (when ios/ exists)
+- ios/App/App/public/icons/icon-*.png (when ios/App/App/public/icons exists)
+
+Pure Pillow, supersampled vector rasterization (no network or external assets needed).
+"""
 from __future__ import annotations
 
-import math
-import random
 from pathlib import Path
+from PIL import Image, ImageDraw
 
-from PIL import Image, ImageDraw, ImageFilter
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "public" / "icons"
 
-S = 1024
-OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
+BG = "#14182E"
+WHITE = "#FFFFFF"
+CYAN = "#38CFF9"
+RAIN_WIDTH = 30.0  # 1024-grid optical stroke width: keeps 5 rain bars crisp at 32–36px
+
+# Traced deterministically from the confirmed master (版本①) on a 1024×1024 badge grid.
+CANOPY_POLY = [
+    (917, 463), (803, 324), (590, 232), (306, 283), (107, 471), (367, 425), (748, 556),
+]
+CYAN_POLY = [
+    (373, 428), (744, 555), (916, 466), (803, 324), (602, 239), (701, 346), (701, 358),
+]
+# (x_top, y_top, x_bot, y_bot, color_key)
+RAIN_BARS = [
+    (402.4, 685.1, 390.0, 812.7, "white"),
+    (480.6, 530.2, 457.2, 705.6, "cyan"),
+    (516.8, 525.2, 491.0, 784.7, "white"),
+    (543.5, 593.0, 541.2, 732.0, "cyan"),
+    (584.4, 541.0, 583.0, 652.0, "white"),
+]
 
 
-def lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * t
+def fmt_pts(points: list[tuple[float, float]]) -> str:
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
 
 
-def make_base() -> Image.Image:
-    img = Image.new("RGBA", (S, S), "#061219")
-    px = img.load()
-    for y in range(S):
-        ty = y / (S - 1)
-        for x in range(S):
-            tx = x / (S - 1)
-            # Deep space teal vertical gradient
-            r = lerp(5, 7, ty) + 4 * (1 - tx) * 0.25
-            g = lerp(15, 36, ty) + 6 * (1 - ty) * 0.3
-            b = lerp(23, 44, ty) + 8 * (1 - tx) * 0.25
-            # Soft glow behind radar centre
-            d = math.hypot(tx - 0.5, ty - 0.52)
-            glow = max(0.0, 1 - d / 0.55) ** 2.4
-            r += 10 * glow
-            g += 62 * glow
-            b += 56 * glow
-            px[x, y] = (int(min(255, r)), int(min(255, g)), int(min(255, b)), 255)
-    return img
+def symbol_svg_markup(scale: float = 1.0) -> str:
+    tx = (1.0 - scale) * 512.0
+    ty = (1.0 - scale) * 512.0
+    parts = [
+        f'<g transform="translate({tx:.2f},{ty:.2f}) scale({scale:.4f})">',
+        f'<polygon points="{fmt_pts(CANOPY_POLY)}" fill="{WHITE}" stroke="{WHITE}" stroke-width="4" stroke-linejoin="round"/>',
+        f'<polygon points="{fmt_pts(CYAN_POLY)}" fill="{CYAN}"/>',
+    ]
+    for x1, y1, x2, y2, ckey in RAIN_BARS:
+        col = WHITE if ckey == "white" else CYAN
+        parts.append(
+            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+            f'stroke="{col}" stroke-width="{RAIN_WIDTH:.0f}" stroke-linecap="round"/>'
+        )
+    parts.append("</g>")
+    return "\n  ".join(parts)
+
+
+def build_svg(rx: int, scale: float) -> str:
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">\n'
+        f'  <rect width="1024" height="1024" rx="{rx}" fill="{BG}"/>\n'
+        f"  {symbol_svg_markup(scale)}\n"
+        "</svg>\n"
+    )
+
+
+def draw_symbol(d: ImageDraw.ImageDraw, k: float, scale: float) -> None:
+    """Draw motif on a supersampled canvas where k maps 1024-grid units to pixels."""
+    tx = (1.0 - scale) * 512.0
+    ty = (1.0 - scale) * 512.0
+
+    def pt(x: float, y: float) -> tuple[float, float]:
+        return ((x * scale + tx) * k, (y * scale + ty) * k)
+
+    canopy = [pt(x, y) for x, y in CANOPY_POLY]
+    cyan = [pt(x, y) for x, y in CYAN_POLY]
+    # White base layer + cyan fold on top, stroked with matching color to avoid AA hairline seams
+    d.polygon(canopy, fill=WHITE)
+    d.line(canopy + [canopy[0]], fill=WHITE, width=max(1, round(4 * scale * k)), joint="curve")
+    d.polygon(cyan, fill=CYAN)
+
+    sw = max(1, round(RAIN_WIDTH * scale * k))
+    r = sw / 2.0
+    for x1, y1, x2, y2, ckey in RAIN_BARS:
+        col = WHITE if ckey == "white" else CYAN
+        px1, py1 = pt(x1, y1)
+        px2, py2 = pt(x2, y2)
+        d.line([(px1, py1), (px2, py2)], fill=col, width=sw)
+        d.ellipse((px1 - r, py1 - r, px1 + r, py1 + r), fill=col)
+        d.ellipse((px2 - r, py2 - r, px2 + r, py2 + r), fill=col)
+
+
+def render_png(size: int, scale: float, rounded: bool, supersample: int = 4) -> Image.Image:
+    big = size * supersample
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    radius = round(128 * scale * (big / 1024)) if rounded else 0
+    d.rounded_rectangle((0, 0, big - 1, big - 1), radius=radius, fill=BG)
+    draw_symbol(d, big / 1024.0, scale)
+    return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def main() -> None:
-    img = make_base()
-    overlay = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(overlay)
-    cx, cy = S / 2, S * 0.53
-    teal = (62, 224, 196)
-    teal_soft = (104, 235, 214)
-    amber = (242, 180, 94)
+    # Vector SVG sources bundled by Vite (header logo + browser SVG favicon)
+    (ROOT / "src" / "assets" / "brand-icon.svg").write_text(build_svg(rx=0, scale=1.0), encoding="utf-8")
+    (ROOT / "src" / "assets" / "favicon.svg").write_text(build_svg(rx=128, scale=1.0), encoding="utf-8")
 
-    # Sweeping radar wedge (rotated gradient-like translucent fan)
-    fan = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(fan)
-    steps = 26
-    for i in range(steps):
-        a0 = -62 + i * 2.0
-        a1 = a0 + 2.6
-        alpha = int(6 + i * 2.7)
-        fd.pieslice((cx - 400, cy - 400, cx + 400, cy + 400), a0, a1, fill=(*teal, alpha))
-    overlay = Image.alpha_composite(overlay, fan)
-    d = ImageDraw.Draw(overlay)
-
-    # Radar rings
-    for radius, width, alpha in ((420, 5, 70), (322, 4, 48), (218, 4, 40)):
-        d.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline=(*teal_soft, alpha), width=width)
-
-    # Dashed outer ring
-    for i in range(72):
-        ang = math.radians(i * 5)
-        if i % 2 == 0:
-            x0 = cx + 480 * math.cos(ang)
-            y0 = cy + 480 * math.sin(ang)
-            x1 = cx + 493 * math.cos(ang)
-            y1 = cy + 493 * math.sin(ang)
-            d.line((x0, y0, x1, y1), fill=(*teal_soft, 46), width=3)
-
-    # Sweep line
-    sweep = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sweep)
-    ang = math.radians(-18)
-    sd.line((cx, cy, cx + 390 * math.cos(ang), cy + 390 * math.sin(ang)), fill=(*teal, 190), width=5)
-    sweep = sweep.filter(ImageFilter.GaussianBlur(1.2))
-    overlay = Image.alpha_composite(overlay, sweep)
-    d = ImageDraw.Draw(overlay)
-
-    # A couple of precipitation cells on the radar
-    random.seed(7)
-    for bx, by, rr, col in ((712, 314, 16, teal_soft), (268, 704, 11, amber), (776, 686, 9, teal_soft), (230, 318, 7, teal_soft)):
-        d.ellipse((bx - rr * 2.4, by - rr * 2.4, bx + rr * 2.4, by + rr * 2.4), fill=(*col, 30))
-        d.ellipse((bx - rr, by - rr, bx + rr, by + rr), fill=(*col, 220))
-
-    # Cloud silhouette: overlapping circles + rounded base
-    cloud = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(cloud)
-    cloud_color = (239, 253, 249, 255)
-    # shadow/glow
-    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((252, 382, 772, 730), fill=(*teal, 95))
-    glow = glow.filter(ImageFilter.GaussianBlur(42))
-    overlay = Image.alpha_composite(overlay, glow)
-    d = ImageDraw.Draw(overlay)
-
-    cd.ellipse((300, 462, 516, 678), fill=cloud_color)
-    cd.ellipse((416, 354, 676, 614), fill=cloud_color)
-    cd.ellipse((578, 452, 754, 628), fill=cloud_color)
-    cd.rounded_rectangle((328, 574, 736, 676), radius=50, fill=cloud_color)
-    # Soft inner shading on cloud bottom
-    shade = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    shd = ImageDraw.Draw(shade)
-    shd.ellipse((306, 574, 748, 726), fill=(120, 205, 195, 70))
-    shade = shade.filter(ImageFilter.GaussianBlur(20))
-    mask = Image.new("L", (S, S), 0)
-    md = ImageDraw.Draw(mask)
-    md.ellipse((300, 462, 516, 678), fill=255)
-    md.ellipse((416, 354, 676, 614), fill=255)
-    md.ellipse((578, 452, 754, 628), fill=255)
-    md.rounded_rectangle((328, 574, 736, 676), radius=50, fill=255)
-    cloud = Image.composite(shade, cloud, Image.composite(shade, Image.new("RGBA", (S, S), (0, 0, 0, 0)), mask).getchannel("A"))
-    cloud = Image.alpha_composite(cloud, Image.new("RGBA", (S, S), (0, 0, 0, 0)))
-    # Redraw crisp cloud on top after shade
-    cd = ImageDraw.Draw(cloud)
-    cd.ellipse((300, 462, 516, 678), fill=cloud_color)
-    cd.ellipse((416, 354, 676, 614), fill=cloud_color)
-    cd.ellipse((578, 452, 754, 628), fill=cloud_color)
-    cd.rounded_rectangle((328, 574, 736, 676), radius=50, fill=cloud_color)
-    # Cut the cloud interior to add a small radar pulse dot + rain marks
-    cd.ellipse((466, 486, 554, 574), fill=(10, 32, 40, 255))
-    cd.ellipse((488, 508, 532, 552), fill=(*teal, 255))
-    cd.arc((478, 498, 542, 562), 200, 340, fill=(*teal_soft, 255), width=8)
-    # Rain ticks below cloud
-    for rx, ry in ((438, 700), (512, 712), (586, 700)):
-        cd.rounded_rectangle((rx - 7, ry, rx + 7, ry + 42), radius=7, fill=(*teal, 235))
-
-    overlay = Image.alpha_composite(overlay, cloud)
-
-    # Subtle inner border
-    d = ImageDraw.Draw(overlay)
-    d.rounded_rectangle((28, 28, S - 28, S - 28), radius=196, outline=(*teal_soft, 46), width=4)
-    img = Image.alpha_composite(img, overlay)
-
-    # Rounded corner mask for "any" icon; apple icon uses full square (iOS applies mask)
     OUT.mkdir(parents=True, exist_ok=True)
-    full = img.resize((512, 512), Image.Resampling.LANCZOS)
-    full.save(OUT / "icon-512.png", optimize=True)
-    img.resize((192, 192), Image.Resampling.LANCZOS).save(OUT / "icon-192.png", optimize=True)
-    # Apple touch icon: no transparency, rounded corners are applied by iOS; keep square art
-    apple = Image.new("RGB", (S, S), "#061219")
-    apple.paste(img, mask=img.getchannel("A"))
-    apple.resize((180, 180), Image.Resampling.LANCZOS).save(OUT / "icon-180.png", optimize=True)
-    img.resize((32, 32), Image.Resampling.LANCZOS).save(OUT / "icon-32.png", optimize=True)
-    print("generated icons in", OUT)
+    # Full-bleed opaque square for maskable & apple-touch icons; rounded only for 32px tab fallback.
+    icons = {
+        "icon-512.png": render_png(512, scale=0.86, rounded=False),
+        "icon-192.png": render_png(192, scale=0.92, rounded=False),
+        "icon-180.png": render_png(180, scale=0.92, rounded=False).convert("RGB"),
+        "icon-32.png": render_png(32, scale=1.0, rounded=True),
+    }
+    for name, im in icons.items():
+        im.save(OUT / name, optimize=True)
+
+    # iOS native AppIcon (1024x1024, no alpha) and bundled web icon copies
+    ios_icon = ROOT / "ios" / "App" / "App" / "Assets.xcassets" / "AppIcon.appiconset"
+    if ios_icon.is_dir():
+        render_png(1024, scale=0.86, rounded=False).convert("RGB").save(
+            ios_icon / "AppIcon-512@2x.png", optimize=True
+        )
+    ios_web_icons = ROOT / "ios" / "App" / "App" / "public" / "icons"
+    if ios_web_icons.is_dir():
+        for name, im in icons.items():
+            im.save(ios_web_icons / name, optimize=True)
+
+    print("generated brand + PWA + iOS icons from 版本① geometry")
 
 
 if __name__ == "__main__":

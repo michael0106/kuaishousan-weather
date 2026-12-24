@@ -137,11 +137,11 @@ GitHub Pages 工作流权限为 `contents: read`、`pages: write`、`id-token: w
 │   └── screenshots/                    # README 真实构建截图
 ├── public/
 │   ├── manifest.webmanifest            # 快收伞 PWA manifest
-│   ├── sw.js                           # Service Worker（缓存 kuaishousan-weather-shell-v3）
-│   ├── icons/                          # PWA 图标
+│   ├── sw.js                           # Service Worker（缓存 kuaishousan-weather-shell-v5）
+│   ├── icons/                          # PWA 图标（版本①棱镜折面伞）
 │   └── data/                           # 城市与省份静态数据
 ├── scripts/
-│   ├── generate-pwa-icons.py           # 图标生成脚本
+│   ├── generate-pwa-icons.py           # Logo 图标生成脚本（版本①矢量几何母版）
 │   ├── serve-selfhosted.mjs            # 本地 SPA 静态预览服务
 │   └── test-local-rain.mjs             # 追雨算法合成夹具 A21–A24
 ├── src/

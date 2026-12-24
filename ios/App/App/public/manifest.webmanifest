@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#061219",
-  "theme_color": "#061219",
+  "background_color": "#14182E",
+  "theme_color": "#14182E",
   "lang": "zh-CN",
   "categories": ["weather", "utilities"],
   "icons": [
